@@ -35,6 +35,7 @@ db <- sqlite_connect_db(wrkngDBfile)
 n <- .archivesUpsert(db, fingerprints)
 message(n, " fingerprints written; ", sum(is.na(fingerprints$verified)), " zips not verified")
 DBI::dbExecute(db, "PRAGMA wal_checkpoint(TRUNCATE)")
+DBI::dbExecute(db, "PRAGMA journal_mode = DELETE") ## ship in rollback-journal mode: reading a WAL file writes -wal/-shm beside it
 DBI::dbDisconnect(db)
 stopifnot(!file.exists(paste0(wrkngDBfile, "-wal")) || file.size(paste0(wrkngDBfile, "-wal")) == 0)
 

@@ -1,5 +1,9 @@
 # climateData (development version)
 
+- Reading the bundled tile index (`latestHistoricalYear()`, the tile lookup in `ClimateNA_useTiles()`) no longer
+  writes `-wal`/`-shm` files into the installed package folder. Read-only `ClimateNA_sql()` connections open the
+  file with SQLite's `immutable=1`, and the bundled index is shipped in rollback-journal mode instead of WAL.
+
 - `latestHistoricalYear()` and the tile lookup in `ClimateNA_useTiles()` open the bundled tile index read-only
   and set the SQLite busy timeout before any other statement. Before, many processes opening it together
   (e.g. parallel hindcast jobs parsing fireSense modules on NFS) could fail with "database is locked".

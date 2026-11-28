@@ -92,9 +92,23 @@ sqlite_connect_db <- function(dbfile, readonly = FALSE) {
   ## builds a library containing only this package's Depends/Imports/LinkingTo.
   ## climateData therefore declares hms in its own Imports: the requirement is
   ## real and RSQLite does not state it correctly.
+  ## A read-only connection opens the file with SQLite's `immutable=1` URI parameter: SQLite then takes no
+  ## locks and creates no `-wal`/`-shm` files, so reading never writes beside the database (e.g. into the
+  ## installed package folder, which may be read-only or shared). Use it only for a file nobody is changing.
+  ## RSQLite hands a `file:` URI straight to SQLite, so no extra flag is needed.
+  if (isTRUE(readonly)) {
+    dbname <- paste0(
+      "file:",
+      gsub("%2F", "/", utils::URLencode(normalizePath(dbfile, winslash = "/"), reserved = TRUE), fixed = TRUE),
+      "?immutable=1"
+    )
+  } else {
+    dbname <- dbfile
+  }
+
   db <- RSQLite::dbConnect(
     drv = RSQLite::SQLite(),
-    dbname = dbfile,
+    dbname = dbname,
     ## `synchronous = NULL`: dbConnect would otherwise run `PRAGMA synchronous` before any busy timeout
     ## is set, which fails at once with "database is locked" when other processes have the file open.
     synchronous = NULL,
@@ -102,13 +116,15 @@ sqlite_connect_db <- function(dbfile, readonly = FALSE) {
     extended_types = TRUE ## for DATETIME -- see note above re: hms
   )
 
-  ## must come first: every statement below waits (ms) for a lock instead of failing at once
-  DBI::dbExecute(db, "PRAGMA busy_timeout = 60000")
-
   if (!isTRUE(readonly)) {
+    ## must come first: every statement below waits (ms) for a lock instead of failing at once
+    DBI::dbExecute(db, "PRAGMA busy_timeout = 60000")
     DBI::dbExecute(db, "PRAGMA synchronous = normal")
     if (isTRUE(newDb)) {
-      DBI::dbExecute(db, "PRAGMA journal_mode = WAL") ## using WAL allows concurrency
+      ## WAL allows concurrent writers while building. Switch back to `journal_mode = DELETE` before the
+      ## file is shipped in inst/extdata (see data-raw/06-archive_fingerprints.R): a WAL file creates
+      ## `-wal`/`-shm` files beside it even when only read.
+      DBI::dbExecute(db, "PRAGMA journal_mode = WAL")
     }
   }
 
