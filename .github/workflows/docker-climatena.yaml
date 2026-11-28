@@ -9,7 +9,7 @@ on:
     branches: [main, development]
     paths: ["docker/climatena/**", ".github/workflows/docker-climatena.yaml"]
   pull_request:
-    branches: [main, development, modsForFireSense]
+    branches: [main, development]
     paths: ["docker/climatena/**", ".github/workflows/docker-climatena.yaml"]
   workflow_dispatch:
 
