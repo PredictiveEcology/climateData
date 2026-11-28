@@ -50,23 +50,42 @@ test_that("a read-only lookup neither writes nor creates tables", {
   expect_false(DBI::dbExistsTable(con, "future_normals"))
 })
 
-test_that("a lookup waits for a lock held by another process instead of failing", {
+test_that("writing connections wait for each other's lock; an immutable read does not", {
   f <- dbCopy()
   on.exit(unlink(paste0(f, c("", "-wal", "-shm"))), add = TRUE)
-  ## rollback-journal mode, where a writer's lock blocks readers
+  ## rollback-journal mode, as shipped, where a writer's lock blocks other connections
   con <- DBI::dbConnect(RSQLite::SQLite(), f)
   DBI::dbExecute(con, "PRAGMA journal_mode = DELETE")
   DBI::dbDisconnect(con)
   testthat::local_mocked_bindings(ClimateNA_tiles_sqlite = function() f)
+  nRows <- function() {
+    d <- ClimateNA_sql(f, "historical", readonly = TRUE)
+    on.exit(DBI::dbDisconnect(d[["db"]]))
+    nrow(dplyr::collect(d[["df"]]))
+  }
+  nBefore <- nRows()
 
   holder <- parallel::mcparallel({
     con <- DBI::dbConnect(RSQLite::SQLite(), f)
     DBI::dbExecute(con, "BEGIN EXCLUSIVE")
-    Sys.sleep(2)
+    Sys.sleep(3)
     DBI::dbExecute(con, "COMMIT")
     DBI::dbDisconnect(con)
   })
   Sys.sleep(0.5) ## let the holder take its lock
-  expect_no_error(latestHistoricalYear())
+
+  ## the immutable read ignores the lock: it neither waits nor fails
+  t0 <- Sys.time()
+  expect_no_error(yr <- latestHistoricalYear())
+  expect_lt(as.numeric(difftime(Sys.time(), t0, units = "secs")), 2)
+
+  ## a second writing connection waits for the lock (busy_timeout) instead of failing, then writes
+  t0 <- Sys.time()
+  w <- ClimateNA_sql(f, "historical")
+  expect_no_error(DBI::dbExecute(w[["db"]], "DELETE FROM historical WHERE rowid = (SELECT max(rowid) FROM historical)"))
+  DBI::dbDisconnect(w[["db"]])
+  expect_gt(as.numeric(difftime(Sys.time(), t0, units = "secs")), 1)
   parallel::mccollect(holder)
+
+  expect_identical(nRows(), nBefore - 1L)
 })
