@@ -4,12 +4,6 @@
 
 skip_on_os("windows") ## uses forked workers
 
-dbCopy <- function() {
-  f <- tempfile(fileext = ".sqlite")
-  file.copy(ClimateNA_tiles_sqlite(), f)
-  f
-}
-
 test_that("parallel latestHistoricalYear() calls on one database do not fail", {
   f <- dbCopy()
   on.exit(unlink(paste0(f, c("", "-wal", "-shm"))), add = TRUE)
