@@ -1,13 +1,15 @@
 # ClimateNA data pipeline
 
-A [targets](https://docs.ropensci.org/targets/) pipeline that builds one data release of climateData's tile archives. It runs ClimateNA in the Docker image from `docker/climatena/`, checks every output, cuts the zips, uploads them to Google Drive and builds the tile index.
+A [targets](https://docs.ropensci.org/targets/) pipeline that builds one data release of climateData's tile archives. It runs ClimateNA in the Docker image from `docker/climatena/`, checks every output, cuts the zips, uploads them to a public bucket on Arbutus (the Alliance's object storage, through rclone) and builds the tile index.
 
 ClimateNA writes values even where the DEM tile has no elevation, computed at the wrong elevation. When the zips are cut, those cells are set to NODATA unless their centre lies in Canada (GADM 4.1, level 0, holes filled, downloaded once to `<out_root>/boundary/`); the raw outputs keep ClimateNA's values (#40).
 
 ClimateNA also leaves some land cells (cells with a DEM elevation) empty: its future data miss some coastal cells, and a few cells get no values at all. Each such cell gets ClimateNA's point-mode output at the nearest land cell it covers (within `fill_max_km` in `release.yml`), run with the empty cell's own elevation. The cells and their sources are found once per release from one reference period per class (historical: the last historical year; future: the first scenario's first year); the point-mode outputs are stored beside the raw period zips (`<folder>.fill-<hash>.csv`) and written into the zips when they are cut. The index lists every filled cell (`filled_cells`).
 
-- `release.yml`: the release (committed): ClimateNA version, years, scenarios, image, Drive folder.
-- `_local.R`: per machine (gitignored; copy `_local.R.example`): paths, the container user, how many workers, dry run, and whether a changed zip may replace its file on Drive (`replace_changed`, off by default). The pipeline uses at most half of each node's cores: a larger worker count is lowered, with a message.
+- `release.yml`: the release (committed): ClimateNA version, years, scenarios, image, bucket.
+- `_local.R`: per machine (gitignored; copy `_local.R.example`): paths, the container user, how many workers, dry run, the rclone remote for the bucket, and whether a changed zip may replace its object (`replace_changed`, off by default; never an object a released index refers to). The pipeline uses at most half of each node's cores: a larger worker count is lowered, with a message.
+
+Uploads need an rclone remote with the bucket's S3 keys on the node that runs `tar_make()`; the maintainer vignette shows how to get them.
 - `_targets.R`, `R/`: the pipeline.
 
 Run from the package root on a compute node:
@@ -21,7 +23,7 @@ targets::tar_make(
 
 See the maintainer vignette, `vignette("maintaining-climate-data")`, for the full workflow.
 
-## Prototype checks (2026-11-04)
+## Prototype checks (2026-11-04, uploads to Google Drive)
 
 One tile (39) at 3 arcmin, ClimateNA v7.70, `crew_controller_local(workers = 4)`, dry run. A ClimateNA run took about 45 s per year, so a decade batch takes about 8 minutes.
 

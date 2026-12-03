@@ -29,7 +29,7 @@ pipeline_index_rows <- function(spec, uploads, manifestById, outRoot) {
       created = unname(created),
       zipfile = rel,
       archived = as.numeric(file.mtime(pipeline_zip_path(outRoot, spec, subset))),
-      gid = up$gid[1],
+      key = up$key[1],
       uploaded = up$uploaded[1],
       climatena_version = version
     )
@@ -40,10 +40,11 @@ pipeline_index_rows <- function(spec, uploads, manifestById, outRoot) {
 }
 
 ## Build <outRoot>/ClimateNA_tiles.sqlite for the release, from scratch: the four tile tables (via
-## ClimateNA_sql(), with each row's ClimateNA version), the archives fingerprints, the release
-## table and the filled land cells (`fillPoints`, from pipeline_fill_points()). Written to a
-## temporary name and renamed, and left in rollback-journal mode with no -wal/-shm files.
-## `uploads`, `specs` and `manifests` are all types' targets combined.
+## ClimateNA_sql(), with each row's ClimateNA version and object key), the archives fingerprints,
+## the release table (with the bucket's `baseUrl`) and the filled land cells (`fillPoints`, from
+## pipeline_fill_points()). Written to a temporary name and renamed, and left in rollback-journal
+## mode with no -wal/-shm files. `uploads`, `specs` and `manifests` are all types' targets
+## combined.
 build_index <- function(
   uploads,
   specs,
@@ -52,7 +53,8 @@ build_index <- function(
   releaseId,
   climatenaVersion,
   demResolution,
-  fillPoints
+  fillPoints,
+  baseUrl
 ) {
   manifestById <- as.list(manifests)
   names(manifestById) <- sub("[.]tsv$", "", basename(manifests))
@@ -79,6 +81,7 @@ build_index <- function(
       release_id = releaseId,
       climatena_version = climatenaVersion,
       dem_resolution = demResolution,
+      base_url = baseUrl,
       created = as.numeric(Sys.time())
     )
   )
@@ -88,13 +91,13 @@ build_index <- function(
     .archivesUpsert(
       db,
       data.frame(
-        gid = uploads$gid,
+        key = uploads$key,
         type = sub("/.*", "", uploads$zipfile),
         zipfile = uploads$zipfile,
         md5 = uploads$md5,
         n_files = vapply(zips, \(z) nrow(.zipListing(z)), integer(1)),
         size = as.numeric(file.size(zips)),
-        verified = uploads$uploaded # MD5 checked against Drive at upload
+        verified = uploads$uploaded # public object's MD5 and size checked at upload
       )
     )
   }

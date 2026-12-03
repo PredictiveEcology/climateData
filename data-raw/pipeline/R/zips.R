@@ -10,7 +10,7 @@ pipeline_zip_path <- function(outRoot, spec, subset) {
   file.path(outRoot, "zips", pipeline_zip_relpath(spec, subset))
 }
 
-## The zip's path below <outRoot>/zips (and below the release's Drive folder), e.g.
+## The zip's path below <outRoot>/zips (and below the release's prefix in the bucket), e.g.
 ## historical/MSY/39_MSY_2020.zip; this is the index's `zipfile`.
 pipeline_zip_relpath <- function(spec, subset) {
   scen <- if (is.na(spec$gcm)) character(0) else paste0(spec$gcm, "_ssp", spec$ssp)
@@ -51,7 +51,7 @@ pipeline_zip_rows <- function(spec, subset, zipfile) {
 ## byte-identical whenever the files are (names, contents and modification times): names in
 ## C-locale order, no directory entries (-D), and no extra attributes such as access times or
 ## owners (-X). An unchanged zip then keeps its MD5 when it is rebuilt, and the next release can
-## reuse its Drive file. Needs the `zip` program.
+## reuse its object in the bucket. Needs the `zip` program.
 pipeline_write_zip <- function(zip, dir, files = NULL) {
   zip <- normalizePath(zip, mustWork = FALSE)
   owd <- setwd(dir)
