@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 `climateData` is an R package that wraps access to [ClimateNA](https://climatena.ca/) outputs for
 North America. The package itself does not bundle raster data; instead, `inst/extdata/` contains
 a SQLite lookup database and a GeoPackage of tile polygons, and raw raster archives are pulled on
-demand from Google Drive. The `data-raw/` scripts (run by the maintainer on a Windows box with the
+demand over HTTPS from a public bucket on Arbutus (S3-compatible object storage). The `data-raw/` scripts (run by the maintainer on a Windows box with the
 ClimateNA executable) regenerate those archives and the SQLite index; they are excluded from the
 built package via `.Rbuildignore` and should not be treated as user-facing code.
 
@@ -34,9 +34,9 @@ testthat::test_file("tests/testthat/test-prepClimateLayers.R")
 devtools::load_all()
 ```
 
-Most tests `skip_on_ci()` and `skip_on_cran()` because they require interactive `googledrive`
-auth and multi-GB downloads from Google Drive. Expect the CI test run to be effectively empty;
-real validation requires running `devtools::test()` locally with credentials in `.secrets/`.
+Most tests `skip_on_ci()` and `skip_on_cran()` because they need multi-GB downloads from the
+bucket. Expect the CI test run to be effectively empty; real validation requires running
+`devtools::test()` locally.
 
 `makeClimateDEM` tests are Windows-only (ClimateNA rejects DEMs written on non-Windows platforms
 due to line-ending differences — see `rewrite_asc()`).
@@ -55,8 +55,9 @@ climate variables, it:
    (seasonal), two trailing digits → M (monthly), otherwise Y (yearly).
 2. Consolidates M/S/Y requests into the combined `MSY` archive when all three are needed for the
    same type (avoids downloading three overlapping zips).
-3. Calls `getClimateURLs()` → `getClimateTiles()` to pull archives from Google Drive via
-   `reproducible::preProcess()`. URLs are looked up in the bundled SQLite
+3. Calls `getClimateURLs()` → `getClimateTiles()` to download archives from the bucket with
+   httr2 (`.fetchArchive()` in `R/download.R`), each checked against its MD5 in the index's
+   `archives` table. URLs (`release.base_url` + `key`) are looked up in the bundled SQLite
    (`ClimateNA_tiles_sqlite()`); the schema differs per `type` and is defined in `ClimateNA_sql()`.
 4. Calls `buildClimateMosaics()` / `buildClimateMosaicsNormals()` to build GDAL VRTs per tile and
    warp them to per-year/period GeoTIFFs — this is the CPU-heavy step and runs in parallel (see
@@ -90,8 +91,9 @@ serialization cheap. `stopForInvalidBackend()` centralizes the error path.
 ### SQLite schema
 
 The index at `inst/extdata/ClimateNA_tiles.sqlite` holds four main tables —
-`historical`, `historical_normals`, `future`, `future_normals`. `gid` is the Google Drive
-file ID; archives are grouped by decade, so many rows share a `gid`. `sqlite_connect_db()`
+`historical`, `historical_normals`, `future`, `future_normals`. `key` is the archive's object
+key in the bucket (its URL is `release.base_url` + `/` + `key`); archives are grouped by decade,
+so many rows share a `key`. `sqlite_connect_db()`
 sets a 60s busy timeout before anything else; lookups (`readonly = TRUE`) open the file
 read-only, and writing connections switch a file to WAL only when they create it. The shipped
 index is left in rollback-journal mode (`build_index()` in `data-raw/pipeline/R/index.R`), so
@@ -119,10 +121,11 @@ discovery. `available()` exposes the allowed years, periods, GCMs, and SSPs.
 
 ## Dependencies worth knowing
 
-- `reproducible` (≥ 2.0.8) — `preProcess()`, `prepInputs()`, `postProcessTo()`, `Cache()`.
-  Many of the long-running behaviors (downloads, reprojection, masking) are delegated here.
+- `reproducible` (≥ 2.0.8) — `prepInputs()`, `postProcessTo()`, `Cache()`. Reprojection,
+  masking and caching are delegated here; the archive downloads are not.
 - `SpaDES.tools` comes from the `development` branch (see `Remotes:` in DESCRIPTION); the
   r-universe build picks this up automatically, but plain `install.packages()` will not.
-- `googledrive` and `httr2` are Imports because `getClimateTiles()` and `makeClimateDEM()` need
-  them to download, and reproducible has both only in Suggests. httr2 is never called directly;
-  `R/imports.R` imports `httr2::request` so that R CMD check accepts it in Imports.
+- `httr2` downloads the archives (`.downloadArchive()`). `googledrive` is an Import only because
+  `makeClimateDEM()` downloads its DEM from Google Drive through `prepInputs()`, and reproducible
+  has it only in Suggests; `R/imports.R` imports `googledrive::as_id` so that R CMD check accepts
+  it in Imports.

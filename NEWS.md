@@ -1,5 +1,16 @@
 # climateData (development version)
 
+- The climate archives now download over HTTPS from a public bucket on Arbutus, the Digital
+  Research Alliance of Canada's object storage. No Google account or `googledrive::drive_auth()`
+  is needed, so downloads no longer fail on Google logins or service accounts (#13). Each
+  download is checked against the MD5 in the tile index, and downloaded once more if it doesn't
+  match. climateData 2.2.3 and earlier download from Google Drive, which will stop serving the
+  archives.
+- `getClimateURLs()` returns, for each tile, a data frame of archive URLs and MD5s instead of
+  Google Drive IDs.
+- The tile index names each archive by its object key in the bucket (`key`, replacing `gid`); the
+  bucket's URL is in the `release` table (`base_url`) and each archive's MD5 in `archives`.
+
 - Land cells where ClimateNA writes no values now hold ClimateNA's own values for the nearest land
   cell it covers within 50 km, computed at the empty cell's elevation (in the 3 arcmin release, a
   median of 3.5 km away; 90% within 10 km). ClimateNA's future data miss some coastal cells (e.g.

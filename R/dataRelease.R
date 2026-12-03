@@ -1,8 +1,9 @@
 #' Identify the climate data release behind the installed package
 #'
 #' Each climateData release ships a tile index pointing at one release of the ClimateNA
-#' archives on Google Drive. Use this to tell releases apart, e.g. in the cache key of code that
-#' caches `prepClimateLayers()` results, so a new data release isn't served from an old cache.
+#' archives in the Arbutus bucket. Use this to tell releases apart, e.g. in the cache key of
+#' code that caches `prepClimateLayers()` results, so a new data release isn't served from an
+#' old cache.
 #'
 #' @return a list with `release_id` (e.g. `"cna-v7.70-3arcmin"`), `climatena_version` (the
 #'   ClimateNA release that produced the data) and `dem_resolution` (e.g. `"3arcmin"`). Indexes
