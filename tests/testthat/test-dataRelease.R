@@ -11,6 +11,7 @@ test_that("climateDataRelease reads the release table", {
       release_id = "cna-v7.70-3arcmin",
       climatena_version = "7.70",
       dem_resolution = "3arcmin",
+      base_url = "https://h/c:b",
       created = 1.7e9
     )
   )
@@ -63,12 +64,33 @@ test_that(".releaseWrite keeps a single row", {
     release_id = "a",
     climatena_version = "7.70",
     dem_resolution = "3arcmin",
+    base_url = "https://h/c:b",
     created = 1
   )
   .releaseWrite(db, row)
   row$release_id <- "b"
   .releaseWrite(db, row)
   expect_identical(DBI::dbGetQuery(db, "SELECT release_id FROM release")$release_id, "b")
+})
+
+## an archive's URL is the bucket's base URL plus its key: stored once, so a move of the bucket
+## changes one value
+test_that(".releaseWrite stores the bucket's base URL", {
+  skip_if_not_installed("withr")
+  db <- sqlite_connect_db(file.path(withr::local_tempdir(), "t.sqlite"))
+  withr::defer(DBI::dbDisconnect(db))
+  .releaseCreate(db)
+  .releaseWrite(
+    db,
+    data.frame(
+      release_id = "a",
+      climatena_version = "7.70",
+      dem_resolution = "3arcmin",
+      base_url = "https://h/c:b",
+      created = 1
+    )
+  )
+  expect_identical(DBI::dbGetQuery(db, "SELECT base_url FROM release")$base_url, "https://h/c:b")
 })
 
 ## A new release's zips keep the old names. In a srcdir filled from the old index, reproducible

@@ -4,17 +4,18 @@ test_that("archives table has the declared column types", {
   withr::defer(DBI::dbDisconnect(db))
   .archivesCreate(db)
   info <- DBI::dbGetQuery(db, "PRAGMA table_info(archives)")
-  expect_equal(info$name, c("gid", "type", "zipfile", "md5", "n_files", "size", "verified"))
+  expect_equal(info$name, c("key", "type", "zipfile", "md5", "n_files", "size", "verified"))
   expect_equal(info$type, c("TEXT", "TEXT", "TEXT", "TEXT", "INTEGER", "REAL", "REAL"))
+  expect_equal(info$pk, c(1L, 0L, 0L, 0L, 0L, 0L, 0L))
 })
 
-test_that(".archivesUpsert replaces rows by gid", {
+test_that(".archivesUpsert replaces rows by key", {
   skip_if_not_installed("withr")
   db <- sqlite_connect_db(file.path(withr::local_tempdir(), "t.sqlite"))
   withr::defer(DBI::dbDisconnect(db))
   .archivesCreate(db)
   df <- data.frame(
-    gid = c("a", "b"),
+    key = c("a", "b"),
     type = "future",
     zipfile = c("x/a.zip", "x/b.zip"),
     md5 = c("m1", "m2"),
@@ -25,7 +26,7 @@ test_that(".archivesUpsert replaces rows by gid", {
   expect_equal(.archivesUpsert(db, df), 2L)
   df$md5[1] <- "m9"
   .archivesUpsert(db, df[1, ])
-  out <- DBI::dbGetQuery(db, "SELECT gid, md5, size, verified FROM archives ORDER BY gid")
+  out <- DBI::dbGetQuery(db, "SELECT key, md5, size, verified FROM archives ORDER BY key")
   expect_equal(out$md5, c("m9", "m2"))
   expect_equal(out$size, c(3e9, 3e9))
   expect_equal(is.na(out$verified), c(FALSE, TRUE))
@@ -43,6 +44,19 @@ test_that("shipped index: one archives row per published zip", {
   a <- DBI::dbGetQuery(con, "SELECT gid, md5 FROM archives")
   expect_setequal(a$gid, gids)
   expect_match(a$md5, "^[0-9a-f]{32}$")
+})
+
+## the archives live in a bucket: each row names its object by key (see release.base_url)
+test_that("new tile tables declare a key column, not gid", {
+  skip_if_not_installed("withr")
+  f <- file.path(withr::local_tempdir(), "t.sqlite")
+  for (type in c("historical", "historical_normals", "future", "future_normals")) {
+    x <- ClimateNA_sql(f, type)
+    fields <- DBI::dbListFields(x$db, type)
+    expect_contains(fields, "key")
+    expect_false("gid" %in% fields)
+    DBI::dbDisconnect(x$db)
+  }
 })
 
 test_that("index tables declare a climatena_version column", {

@@ -153,8 +153,8 @@ ClimateNA_sql <- function(dbfile, type, readonly = FALSE) {
       created = "DATETIME", ## timestamp of when tile set was created using ClimateNA
       zipfile = "CHARACTER", ## relative file path
       archived = "DATETIME", ## timestamp of when tile set archive was created (zipped)
-      gid = "CHARACTER", ## google drive file id; archives built by decade, so there will be dupe gids
-      uploaded = "DATETIME", ## timestamp of when archive uploaded to google drive
+      key = "CHARACTER", ## object key (see release.base_url); archives are per decade: keys repeat
+      uploaded = "DATETIME", ## timestamp of when the archive was uploaded to the bucket
       climatena_version = "CHARACTER" ## ClimateNA version that produced this year/period
     ),
     future_normals = c(
@@ -167,8 +167,8 @@ ClimateNA_sql <- function(dbfile, type, readonly = FALSE) {
       created = "DATETIME", ## timestamp of when tile set was created using ClimateNA
       zipfile = "CHARACTER", ## relative file path
       archived = "DATETIME", ## timestamp of when tile set archive was created (zipped)
-      gid = "CHARACTER", ## google drive file id; archives built by decade, so there will be dupe gids
-      uploaded = "DATETIME", ## timestamp of when archive uploaded to google drive
+      key = "CHARACTER", ## object key (see release.base_url); archives are per decade: keys repeat
+      uploaded = "DATETIME", ## timestamp of when the archive was uploaded to the bucket
       climatena_version = "CHARACTER" ## ClimateNA version that produced this year/period
     ),
     historical = c(
@@ -179,8 +179,8 @@ ClimateNA_sql <- function(dbfile, type, readonly = FALSE) {
       created = "DATETIME", ## timestamp of when tile set was created using ClimateNA
       zipfile = "CHARACTER", ## relative file path
       archived = "DATETIME", ## timestamp of when tile set archive was created (zipped)
-      gid = "CHARACTER", ## google drive file id; archives built by decade, so there will be dupe gids
-      uploaded = "DATETIME", ## timestamp of when archive uploaded to google drive
+      key = "CHARACTER", ## object key (see release.base_url); archives are per decade: keys repeat
+      uploaded = "DATETIME", ## timestamp of when the archive was uploaded to the bucket
       climatena_version = "CHARACTER" ## ClimateNA version that produced this year/period
     ),
     future = c(
@@ -193,8 +193,8 @@ ClimateNA_sql <- function(dbfile, type, readonly = FALSE) {
       created = "DATETIME", ## timestamp of when tile set was created using ClimateNA
       zipfile = "CHARACTER", ## relative file path
       archived = "DATETIME", ## timestamp of when tile set archive was created (zipped)
-      gid = "CHARACTER", ## google drive file id; archives built by decade, so there will be dupe gids
-      uploaded = "DATETIME", ## timestamp of when archive uploaded to google drive
+      key = "CHARACTER", ## object key (see release.base_url); archives are per decade: keys repeat
+      uploaded = "DATETIME", ## timestamp of when the archive was uploaded to the bucket
       climatena_version = "CHARACTER" ## ClimateNA version that produced this year/period
     )
   )
@@ -276,6 +276,7 @@ checksums_sql <- function(dbfile, type) {
       release_id        TEXT NOT NULL,  -- e.g. cna-v7.70-3arcmin
       climatena_version TEXT NOT NULL,  -- ClimateNA release that produced the data
       dem_resolution    TEXT NOT NULL,  -- e.g. 3arcmin, 1arcmin
+      base_url          TEXT NOT NULL,  -- the bucket's URL; an archive's URL is base_url/key
       created           REAL NOT NULL   -- epoch seconds
     )"
   )
@@ -283,14 +284,18 @@ checksums_sql <- function(dbfile, type) {
 }
 
 .releaseWrite <- function(db, df) {
+  cols <- c("release_id", "climatena_version", "dem_resolution", "base_url", "created")
   DBI::dbExecute(db, "DELETE FROM release")
   DBI::dbExecute(
     db,
-    "INSERT INTO release (release_id, climatena_version, dem_resolution, created) VALUES (?, ?, ?, ?)",
-    params = unname(as.list(df[
-      1,
-      c("release_id", "climatena_version", "dem_resolution", "created")
-    ]))
+    paste0(
+      "INSERT INTO release (",
+      paste(cols, collapse = ", "),
+      ") VALUES (",
+      paste(rep("?", length(cols)), collapse = ", "),
+      ")"
+    ),
+    params = unname(as.list(df[1, cols]))
   )
   invisible(db)
 }
@@ -355,16 +360,16 @@ checksums_sql <- function(dbfile, type) {
 
 ## One fingerprint per published zip (see data-raw/06-archive_fingerprints.R).
 ## Written with explicit SQL types: dplyr::rows_*() would remap them.
-.archivesColumns <- c("gid", "type", "zipfile", "md5", "n_files", "size", "verified")
+.archivesColumns <- c("key", "type", "zipfile", "md5", "n_files", "size", "verified")
 
 .archivesCreate <- function(db) {
   DBI::dbExecute(
     db,
     "CREATE TABLE IF NOT EXISTS archives (
-      gid      TEXT PRIMARY KEY,  -- Google Drive file ID
+      key      TEXT PRIMARY KEY,  -- object key in the bucket (see release.base_url)
       type     TEXT NOT NULL,     -- historical | historical_normals | future
       zipfile  TEXT NOT NULL,     -- path relative to the ClimateNA data root
-      md5      TEXT NOT NULL,     -- Drive md5Checksum of the published file
+      md5      TEXT NOT NULL,     -- MD5 of the zip (the object's ETag)
       n_files  INTEGER NOT NULL,  -- members in the zip (directory entries excluded)
       size     REAL NOT NULL,     -- bytes
       verified REAL               -- epoch seconds when it last passed the check; NULL if never
