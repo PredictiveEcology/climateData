@@ -34,6 +34,20 @@ test_that("the catalogue isn't touched in a dry run", {
   expect_false(called)
 })
 
+test_that("the catalogue isn't touched when release.yml turns its refresh off", {
+  e <- catalogueEnv()
+  called <- FALSE
+  expect_null(e$pipeline_catalogue(
+    "idx",
+    catalogueBucket,
+    "arbutus",
+    c(catalogueSettings, refresh = FALSE),
+    FALSE,
+    generate = \(...) called <<- TRUE
+  ))
+  expect_false(called)
+})
+
 test_that("the catalogue is generated with the bucket and the live settings", {
   e <- catalogueEnv()
   args <- NULL

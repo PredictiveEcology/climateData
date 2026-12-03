@@ -42,8 +42,10 @@ bucket:
 
 ## The bucket's browsable catalogue (buckethost::generateIndexes()), refreshed after uploads. It
 ## rewrites every page in the bucket, so these match the settings of the bucket's other users:
-## a heading of null shows the bucket's name.
+## a heading of null shows the bucket's name. `refresh: false` skips it: buckethost 0.3.2 takes
+## about 18 h to rewrite the whole bucket, so it stays off until it can rewrite one prefix.
 catalogue:
+  refresh: false
   heading: null
   disclaimer_html: ""
   host_note: "Hosted on an S3-compatible object store."

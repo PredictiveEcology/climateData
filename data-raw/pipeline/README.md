@@ -9,7 +9,7 @@ ClimateNA also leaves some land cells (cells with a DEM elevation) empty: its fu
 - `release.yml`: the release (committed): ClimateNA version, years, scenarios, image, bucket.
 - `_local.R`: per machine (gitignored; copy `_local.R.example`): paths, the container user, how many workers, dry run, the rclone remote for the bucket, and whether a changed zip may replace its object (`replace_changed`, off by default; never an object a released index refers to). The pipeline uses at most half of each node's cores: a larger worker count is lowered, with a message.
 
-Uploads need an rclone remote with the bucket's S3 keys on the node that runs `tar_make()`; the maintainer vignette shows how to get them. After a run whose uploads changed, the `catalogue` target rewrites the bucket's browsable catalogue (every page in the bucket) with buckethost's `generateIndexes()` and the `catalogue` settings in `release.yml`, which must match those of the bucket's other users. Its failure is reported and leaves the archives as they are.
+Uploads need an rclone remote with the bucket's S3 keys on the node that runs `tar_make()`; the maintainer vignette shows how to get them. After a run whose uploads changed, the `catalogue` target rewrites the bucket's browsable catalogue (every page in the bucket) with buckethost's `generateIndexes()` and the `catalogue` settings in `release.yml`, which must match those of the bucket's other users. Its failure is reported and leaves the archives as they are. It is off for now (`refresh: false`): with buckethost 0.3.2 a refresh takes about 18 h (see the devtest below).
 - `_targets.R`, `R/`: the pipeline.
 
 Run from the package root on a compute node:

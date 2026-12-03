@@ -4,10 +4,10 @@
 ## heading, disclaimer_html, host_note) must match the settings its other users run it with.
 
 ## Rewrite the catalogue for `bucket` through the rclone `remote`; list(pages, at) or, in a dry
-## run, NULL with nothing read or written. `index` only orders it after the index. `generate` is
-## buckethost::generateIndexes() unless given (tests).
+## run or with `settings$refresh` FALSE, NULL with nothing read or written. `index` only orders
+## it after the index. `generate` is buckethost::generateIndexes() unless given (tests).
 pipeline_catalogue <- function(index, bucket, remote, settings, dryRun, generate = NULL) {
-  if (isTRUE(dryRun)) {
+  if (isTRUE(dryRun) || isFALSE(settings$refresh)) {
     return(NULL)
   }
   generate <- generate %||% buckethost::generateIndexes
