@@ -1,7 +1,7 @@
-## What upload_zips() does with a zip, given the same-named files already in its release folder:
-## reuse one with the same MD5; else, when asked (replace_changed in _local.R), replace a
-## differing one in place, so its Drive ID (the index's gid) stays the same; else upload a new
-## file.
+## What upload_zips() does with a zip, given what its key in the bucket already holds: reuse an
+## object with the same MD5; else, when asked (replace_changed in _local.R), replace a differing
+## one in place; else upload a new object. An object a released index refers to is never
+## replaced: installed copies check downloads against its MD5.
 noFiles <- data.frame(id = character(0), md5 = character(0))
 
 test_that(".uploadAction reuses a same-named file with the same MD5", {
@@ -17,7 +17,7 @@ test_that(".uploadAction uploads a new file when none has the name", {
 test_that(".uploadAction stops on a differing same-named file unless asked to replace it", {
   expect_error(.uploadAction(data.frame(id = "a", md5 = "x"), "y"), "replace_changed")
   expect_error(
-    .uploadAction(data.frame(id = c("a", "b"), md5 = c("x", "z")), "y", gid = "b"),
+    .uploadAction(data.frame(id = c("a", "b"), md5 = c("x", "z")), "y", key = "b"),
     "replace_changed"
   )
 })
@@ -34,7 +34,7 @@ test_that(".uploadAction updates the one same-named file in place", {
 test_that(".uploadAction updates the file the index points to when there are several", {
   there <- data.frame(id = c("a", "b"), md5 = c("x", "z"))
   expect_identical(
-    .uploadAction(there, "y", gid = "b", replace = TRUE),
+    .uploadAction(there, "y", key = "b", replace = TRUE),
     list(action = "update", id = "b")
   )
 })
@@ -42,58 +42,193 @@ test_that(".uploadAction updates the file the index points to when there are sev
 test_that(".uploadAction stops when several same-named files differ and none is the index's", {
   there <- data.frame(id = c("a", "b"), md5 = c("x", "z"))
   expect_error(.uploadAction(there, "y"), "a, b")
-  expect_error(.uploadAction(there, "y", gid = "c"), "a, b")
+  expect_error(.uploadAction(there, "y", key = "c"), "a, b")
 })
+
+test_that(".uploadAction never replaces an object a released index refers to", {
+  there <- data.frame(id = "k", md5 = "old")
+  expect_error(
+    .uploadAction(there, "new", key = "k", replace = TRUE, released = TRUE),
+    "released index.*new release_id"
+  )
+  ## the same object is still found
+  expect_identical(
+    .uploadAction(there, "old", key = "k", released = TRUE),
+    list(action = "found", id = "k")
+  )
+})
+
+## upload_zips() (data-raw/pipeline/R/upload_s3.R) with its bucket calls replaced: `state` is
+## what the zip's key holds (0 or 1 row), `head(url)` what an anonymous HEAD returns, `previous`
+## the previous release's rows. Each put and HEAD is recorded in `log`.
+s3Bucket <- list(endpoint = "https://h", container = "p:b", prefix = "climateData")
+s3Key <- "climateData/r1/historical/MSY/6_MSY_2020.zip"
+
+s3Env <- function(state = NULL, head = NULL, previous = NULL, log = new.env()) {
+  f <- test_path("..", "..", "data-raw", "pipeline", "R", "upload_s3.R")
+  skip_if_not(file.exists(f), "data-raw/pipeline not available")
+  e <- new.env()
+  sys.source(f, envir = e)
+  log$puts <- character(0)
+  log$heads <- character(0)
+  e$pipeline_load <- function() invisible(TRUE)
+  e$pipeline_zip_relpath <- function(spec, subset) "historical/MSY/6_MSY_2020.zip"
+  e$pipeline_previous_rows <- function(lookup, spec) {
+    previous %||% data.frame(key = character(0), zipfile = character(0), md5 = character(0))
+  }
+  e$pipeline_s3_state <- function(remote, bucket, key) state %||% noFiles
+  e$pipeline_s3_put <- function(remote, bucket, key, zip) {
+    log$puts <- c(log$puts, key)
+    invisible(key)
+  }
+  e$pipeline_s3_head <- function(url) {
+    log$heads <- c(log$heads, url)
+    head(url)
+  }
+  e
+}
+
+s3Zip <- function(content = "new", env = parent.frame()) {
+  zip <- file.path(withr::local_tempdir(.local_envir = env), "MSY", "6_MSY_2020.zip")
+  dir.create(dirname(zip))
+  writeLines(content, zip)
+  zip
+}
+
+md5Of <- function(zip) unname(tools::md5sum(zip))
+
+## what a public object holding `zip` answers to an anonymous HEAD
+okHead <- function(zip) {
+  function(url) list(status = 200L, size = file.size(zip), md5 = md5Of(zip), modified = 1.7e9)
+}
 
 ## upload_zips() runs on the "uploads" workers, which start without the package, and it calls
 ## .uploadAction(): it must load the package first, as zip_batch() does. Without it, every
 ## changed zip's upload failed with "could not find function '.uploadAction'".
 test_that("upload_zips loads the package on its worker", {
-  f <- test_path("..", "..", "data-raw", "pipeline", "R", "upload_drive.R")
-  skip_if_not(file.exists(f), "data-raw/pipeline not available")
-  e <- new.env()
-  sys.source(f, envir = e)
+  e <- s3Env()
   loaded <- FALSE
   e$pipeline_load <- function() loaded <<- TRUE
-  out <- e$upload_zips(character(0), list(), list(), dryRun = FALSE, lookup = NULL)
+  out <- e$upload_zips(character(0), list(), s3Bucket, "r1", dryRun = FALSE, lookup = NULL)
   expect_true(loaded)
   expect_identical(nrow(out), 0L)
 })
 
-## a rebuilt zip whose release folder already has a differing file of that name: replaced in
-## place (same ID) only with replace_changed; otherwise the upload stops, naming the zip
-test_that("upload_zips replaces a changed zip's file only when asked", {
-  f <- test_path("..", "..", "data-raw", "pipeline", "R", "upload_drive.R")
-  skip_if_not(file.exists(f), "data-raw/pipeline not available")
-  e <- new.env()
-  sys.source(f, envir = e)
-  rel <- "historical/MSY/6_MSY_2020.zip"
-  e$pipeline_load <- function() invisible(TRUE)
-  e$pipeline_zip_relpath <- function(spec, subset) rel
-  e$pipeline_previous_rows <- function(lookup, spec) {
-    data.frame(gid = "g1", zipfile = rel, md5 = "old")
-  }
-  d <- withr::local_tempdir()
-  zip <- file.path(d, "MSY", "6_MSY_2020.zip")
-  dir.create(dirname(zip))
-  writeLines("new", zip)
-  md5 <- unname(tools::md5sum(zip))
-  folders <- list(path = file.path(d, "folders.rds"))
-  saveRDS(c("historical/MSY" = "folder1"), folders$path)
-  there <- data.frame(name = basename(zip), id = "g1")
-  there$drive_resource <- list(list(md5Checksum = "old"))
-  updated <- data.frame(name = basename(zip), id = "g1")
-  updated$drive_resource <- list(list(md5Checksum = md5, modifiedTime = "2026-11-11T00:00:00Z"))
-  local_mocked_bindings(
-    drive_get = function(...) stop("no reusable file"),
-    drive_ls = function(...) there,
-    drive_update = function(...) updated,
-    .package = "googledrive"
-  )
+test_that("upload_zips uploads a missing object and records its key", {
+  zip <- s3Zip()
+  log <- new.env()
+  e <- s3Env(head = okHead(zip), log = log)
+  out <- e$upload_zips(zip, list(), s3Bucket, "r1", FALSE, NULL)
+  expect_identical(out$source, "uploaded")
+  expect_identical(out$key, s3Key)
+  expect_identical(out$md5, md5Of(zip))
+  expect_identical(out$zipfile, "historical/MSY/6_MSY_2020.zip")
+  expect_identical(out$uploaded, 1.7e9)
+  expect_identical(log$puts, s3Key)
+  expect_identical(log$heads, paste0("https://h/p:b/", s3Key))
+})
 
-  expect_error(e$upload_zips(zip, list(), folders, FALSE, NULL), "6_MSY_2020.zip.*replace_changed")
-  out <- e$upload_zips(zip, list(), folders, FALSE, NULL, replaceChanged = TRUE)
+test_that("upload_zips sends nothing when the object already has the zip's MD5", {
+  zip <- s3Zip()
+  log <- new.env()
+  e <- s3Env(state = data.frame(id = s3Key, md5 = md5Of(zip)), head = okHead(zip), log = log)
+  out <- e$upload_zips(zip, list(), s3Bucket, "r1", FALSE, NULL)
+  expect_identical(out$source, "found")
+  expect_length(log$puts, 0)
+  ## still checked as a user would see it
+  expect_identical(log$heads, paste0("https://h/p:b/", s3Key))
+})
+
+test_that("upload_zips replaces a changed object only when asked", {
+  zip <- s3Zip()
+  log <- new.env()
+  e <- s3Env(state = data.frame(id = s3Key, md5 = "old"), head = okHead(zip), log = log)
+  expect_error(
+    e$upload_zips(zip, list(), s3Bucket, "r1", FALSE, NULL),
+    "6_MSY_2020.zip.*replace_changed"
+  )
+  expect_length(log$puts, 0)
+  out <- e$upload_zips(zip, list(), s3Bucket, "r1", FALSE, NULL, replaceChanged = TRUE)
   expect_identical(out$source, "updated")
-  expect_identical(out$gid, "g1")
-  expect_identical(out$md5, md5)
+  expect_identical(log$puts, s3Key)
+})
+
+## installed copies of a released index check downloads against its MD5: replacing the object
+## would make every one of them fail on that zip
+test_that("upload_zips never replaces an object the previous release's index refers to", {
+  zip <- s3Zip()
+  log <- new.env()
+  e <- s3Env(
+    state = data.frame(id = s3Key, md5 = "old"),
+    head = okHead(zip),
+    previous = data.frame(key = s3Key, zipfile = "historical/MSY/6_MSY_2020.zip", md5 = "old"),
+    log = log
+  )
+  expect_error(
+    e$upload_zips(zip, list(), s3Bucket, "r1", FALSE, NULL, replaceChanged = TRUE),
+    "6_MSY_2020.zip.*released index"
+  )
+  expect_length(log$puts, 0)
+})
+
+test_that("upload_zips reuses an earlier release's identical object", {
+  zip <- s3Zip()
+  log <- new.env()
+  old <- "climateData/r0/historical/MSY/6_MSY_2020.zip"
+  e <- s3Env(
+    head = okHead(zip),
+    previous = data.frame(key = old, zipfile = "historical/MSY/6_MSY_2020.zip", md5 = md5Of(zip)),
+    log = log
+  )
+  out <- e$upload_zips(zip, list(), s3Bucket, "r1", FALSE, NULL)
+  expect_identical(out$source, "reused")
+  expect_identical(out$key, old)
+  expect_length(log$puts, 0)
+  expect_identical(log$heads, paste0("https://h/p:b/", old))
+})
+
+test_that("upload_zips stops when the uploaded object isn't public", {
+  zip <- s3Zip()
+  e <- s3Env(head = function(url) list(status = 403L, size = NA, md5 = NA, modified = NA))
+  expect_error(
+    e$upload_zips(zip, list(), s3Bucket, "r1", FALSE, NULL),
+    "6_MSY_2020.zip.*not public"
+  )
+})
+
+test_that("upload_zips stops when the public object's MD5 or size differs", {
+  zip <- s3Zip()
+  e <- s3Env(head = function(url) {
+    list(status = 200L, size = file.size(zip), md5 = "zzz", modified = 1)
+  })
+  expect_error(e$upload_zips(zip, list(), s3Bucket, "r1", FALSE, NULL), "6_MSY_2020.zip.*MD5")
+})
+
+test_that("upload_zips in a dry run touches nothing in the bucket", {
+  zip <- s3Zip()
+  e <- s3Env()
+  e$pipeline_s3_state <- function(...) stop("bucket read")
+  e$pipeline_s3_put <- function(...) stop("bucket write")
+  e$pipeline_s3_head <- function(...) stop("bucket read")
+  out <- e$upload_zips(zip, list(), s3Bucket, "r1", TRUE, NULL)
+  expect_identical(out$source, "dry run")
+  expect_true(is.na(out$key))
+  expect_identical(out$md5, md5Of(zip))
+})
+
+test_that("pipeline_s3_key and pipeline_s3_base_url follow the bucket layout", {
+  e <- s3Env()
+  b <- list(
+    endpoint = "https://object-arbutus.alliancecan.ca",
+    container = "529feda02d404836b0e91b1d360b4df0:predictiveecology",
+    prefix = "climateData"
+  )
+  expect_identical(
+    e$pipeline_s3_key(b, "cna-v7.70-3arcmin", "historical/MSY/6_MSY_2020.zip"),
+    "climateData/cna-v7.70-3arcmin/historical/MSY/6_MSY_2020.zip"
+  )
+  expect_identical(
+    e$pipeline_s3_base_url(b),
+    "https://object-arbutus.alliancecan.ca/529feda02d404836b0e91b1d360b4df0:predictiveecology"
+  )
 })
