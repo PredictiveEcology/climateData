@@ -23,6 +23,20 @@ targets::tar_make(
 
 See the maintainer vignette, `vignette("maintaining-climate-data")`, for the full workflow.
 
+## Bucket devtest (2026-12-03)
+
+Tile 39 at 3 arcmin, ClimateNA v7.70, uploaded from a compute node to a scratch prefix (`climateData-devtest/`) in the real bucket. The prefix was deleted afterwards.
+
+| Check | Result |
+|---|---|
+| First run | 14 zips (22 MB) uploaded, no errors or warnings. The index's keys are under the scratch prefix and its `base_url` is set. An anonymous HEAD of three objects gave 200 with ETag = MD5. |
+| Rerun | No upload branches ran. |
+| A changed zip (one byte appended), through `upload_zips()` (the pipeline recuts a zip changed in its store) | Without `replace_changed`: stopped, naming the zip and `replace_changed`. With it: `updated`, and the public object's MD5 changed. The original was then put back. |
+| The same changed zip, with the first run's index as the released index | Stopped with "released index", with or without `replace_changed`. The public object kept its MD5. |
+| A second release whose previous index is the first's | All 14 zips `reused`, keys under the first release's prefix. Nothing uploaded. |
+| The largest 1 arcmin zip (294 MB) | One part (ETag = MD5), 97 s: 2.9 MiB/s for one stream. The 11.8 MiB/s measured earlier was a multipart upload. |
+| Catalogue, dry run | Stopped after 90 min. The bucket holds 2.9 million objects in 130,358 folders. buckethost 0.3.2 checks every key once per folder: 0.12 s per folder, about 4.5 h to build the pages, then about 14 h to upload them one at a time (0.39 s each). |
+
 ## Prototype checks (2026-11-04, uploads to Google Drive)
 
 One tile (39) at 3 arcmin, ClimateNA v7.70, `crew_controller_local(workers = 4)`, dry run. A ClimateNA run took about 45 s per year, so a decade batch takes about 8 minutes.
