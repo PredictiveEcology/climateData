@@ -34,3 +34,17 @@ test_that("the pipeline uploads to the bucket, not to Drive", {
   expect_match(m$command[m$name == "uploads_historical"], "upload_zips\\(.*bucket.*release_id")
   expect_match(m$command[m$name == "index"], "base_url")
 })
+
+## the catalogue is rewritten after the uploads, and its failure lands in that run's report
+test_that("the catalogue runs after the uploads and before the report", {
+  root <- test_path("..", "..")
+  skip_if_not(file.exists(file.path(root, "data-raw", "pipeline", "_local.R")), "no _local.R")
+  skip_if_not_installed("targets")
+  edges <- withr::with_dir(
+    root,
+    targets::tar_network(script = "data-raw/pipeline/_targets.R", targets_only = TRUE)$edges
+  )
+  into <- \(to) edges$from[edges$to == to]
+  expect_contains(into("catalogue"), c("index", "uploads_all", "bucket", "catalogue_settings"))
+  expect_contains(into("report"), "catalogue")
+})

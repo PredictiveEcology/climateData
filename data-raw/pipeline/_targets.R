@@ -206,6 +206,7 @@ list(
   ## the bucket the archives go to, and its public URL (an archive's URL is base_url/key)
   tar_target(bucket, cfg[["bucket"]]),
   tar_target(base_url, pipeline_s3_base_url(bucket)),
+  tar_target(catalogue_settings, cfg[["catalogue"]]),
   tar_target(climatena_dir, climatena_dir_path),
   tar_target(dem_dir, dem_dir_path),
   tar_target(out_root, out_root_path),
@@ -281,10 +282,21 @@ list(
     format = "file"
   ),
 
-  ## errors, warnings and missing zips, refreshed on every run (empty when all is well)
+  ## the bucket's browsable catalogue, rewritten once per run whose uploads changed (never in a
+  ## dry run). A failure is recorded in the report; the data are fine without it
+  tar_target(catalogue, {
+    uploads_all
+    pipeline_catalogue(index, bucket, rclone_remote, catalogue_settings, dry_run)
+  }),
+
+  ## errors, warnings and missing zips, refreshed on every run (empty when all is well); after
+  ## the catalogue, so its error is in this run's report
   tar_target(
     report,
-    build_report(index, specs_all, uploads_all, out_root),
+    {
+      catalogue
+      build_report(index, specs_all, uploads_all, out_root)
+    },
     format = "file",
     cue = tar_cue(mode = "always")
   )

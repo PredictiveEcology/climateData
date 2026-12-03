@@ -36,7 +36,7 @@ targets records what has been built, so a rerun does only what is missing, faile
 ## What you need
 
 - A Linux compute node with Docker, where your account can run `docker` without `sudo`.
-- R with targets, tarchetypes, crew, yaml, devtools, httr2, jsonlite, digest, DBI and RSQLite, and a checkout of this package. Run the pipeline from the package root: every R process loads the package from there with `devtools::load_all()`.
+- R with targets, tarchetypes, crew, yaml, devtools, httr2, jsonlite, digest, DBI, RSQLite and [buckethost](https://github.com/PredictiveEcology/buckethost) (from GitHub), and a checkout of this package. Run the pipeline from the package root: every R process loads the package from there with `devtools::load_all()`.
 - The `zip` program, which writes the archives so that a rebuilt zip of unchanged outputs is byte-identical (and so keeps matching the previous release's object).
 - ClimateNA, unpacked onto a shared directory (see below).
 - The DEM tiles, `can_dem_<tile>.asc`, with Windows line endings (`makeClimateDEM()`, `rewrite_asc()`).
@@ -204,6 +204,10 @@ Each zip is the object
 ```
 
 for example `climateData/cna-v7.70-3arcmin/future/CanESM5_ssp245/MSY/39_CanESM5_245_MSY_2050.zip`, at `<endpoint>/<container>/<key>` (`base_url` in the index, then the key). The index's `zipfile` column holds the path below the release; `key` holds the whole key. A release's prefix holds only the zips that release uploaded; reused zips stay under the release that first uploaded them. Don't delete an old release's objects while any shipped index still points at them.
+
+## The bucket's catalogue
+
+The bucket has a browsable catalogue: an `index.html` in every folder, at `<endpoint>/<container>/index.html`. After a run whose uploads changed, the `catalogue` target rewrites it with buckethost's `generateIndexes()`, through the same rclone remote. It lists every object in the bucket and rewrites every page, including those of the bucket's other data, so its heading, disclaimer and footer (`catalogue` in `release.yml`) must match the settings the bucket's other users run it with; agree any change with them. It doesn't run in a dry run. If it fails, the error is in `report.csv` and the archives are unaffected; rerun with `targets::tar_invalidate(catalogue)` and `tar_make()`.
 
 ## Shipping a release
 
