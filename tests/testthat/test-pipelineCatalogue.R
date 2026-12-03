@@ -34,20 +34,6 @@ test_that("the catalogue isn't touched in a dry run", {
   expect_false(called)
 })
 
-test_that("the catalogue isn't touched when release.yml turns its refresh off", {
-  e <- catalogueEnv()
-  called <- FALSE
-  expect_null(e$pipeline_catalogue(
-    "idx",
-    catalogueBucket,
-    "arbutus",
-    c(catalogueSettings, refresh = FALSE),
-    FALSE,
-    generate = \(...) called <<- TRUE
-  ))
-  expect_false(called)
-})
-
 test_that("the catalogue is generated with the bucket and the live settings", {
   e <- catalogueEnv()
   args <- NULL
@@ -70,4 +56,38 @@ test_that("the catalogue is generated with the bucket and the live settings", {
   expect_identical(args$disclaimerHtml, "")
   expect_identical(args$hostNote, "Hosted on an S3-compatible object store.")
   expect_identical(out$pages, 2L)
+})
+
+test_that("the catalogue leaves out the folders the bucket's other users exclude", {
+  e <- catalogueEnv()
+  args <- NULL
+  e$pipeline_catalogue(
+    "idx",
+    catalogueBucket,
+    "arbutus",
+    c(catalogueSettings, list(exclude = "wbi")),
+    FALSE,
+    generate = function(...) {
+      args <<- list(...)
+      character(0)
+    }
+  )
+  expect_identical(args$exclude, "wbi")
+})
+
+test_that("the catalogue excludes nothing when release.yml lists no folders", {
+  e <- catalogueEnv()
+  args <- NULL
+  e$pipeline_catalogue(
+    "idx",
+    catalogueBucket,
+    "arbutus",
+    catalogueSettings,
+    FALSE,
+    generate = function(...) {
+      args <<- list(...)
+      character(0)
+    }
+  )
+  expect_identical(args$exclude, character(0))
 })

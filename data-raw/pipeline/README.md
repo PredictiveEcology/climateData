@@ -9,7 +9,7 @@ ClimateNA also leaves some land cells (cells with a DEM elevation) empty: its fu
 - `release.yml`: the release (committed): ClimateNA version, years, scenarios, image, bucket.
 - `_local.R`: per machine (gitignored; copy `_local.R.example`): paths, the container user, how many workers, dry run, the rclone remote for the bucket, and whether a changed zip may replace its object (`replace_changed`, off by default; never an object a released index refers to). The pipeline uses at most half of each node's cores: a larger worker count is lowered, with a message.
 
-Uploads need an rclone remote with the bucket's S3 keys on the node that runs `tar_make()`; the maintainer vignette shows how to get them. After a run whose uploads changed, the `catalogue` target rewrites the bucket's browsable catalogue (every page in the bucket) with buckethost's `generateIndexes()` and the `catalogue` settings in `release.yml`, which must match those of the bucket's other users. Its failure is reported and leaves the archives as they are. It is off for now (`refresh: false`): with buckethost 0.3.2 a refresh takes about 18 h (see the devtest below).
+Uploads need an rclone remote with the bucket's S3 keys on the node that runs `tar_make()`; the maintainer vignette shows how to get them. After a run whose uploads changed, the `catalogue` target rewrites the bucket's browsable catalogue (every page outside the excluded folders) with buckethost's `generateIndexes()` and the `catalogue` settings in `release.yml`, which must match those of the bucket's other users. Its failure is reported and leaves the archives as they are.
 - `_targets.R`, `R/`: the pipeline.
 
 Run from the package root on a compute node:
@@ -35,7 +35,8 @@ Tile 39 at 3 arcmin, ClimateNA v7.70, uploaded from a compute node to a scratch 
 | The same changed zip, with the first run's index as the released index | Stopped with "released index", with or without `replace_changed`. The public object kept its MD5. |
 | A second release whose previous index is the first's | All 14 zips `reused`, keys under the first release's prefix. Nothing uploaded. |
 | The largest 1 arcmin zip (294 MB) | One part (ETag = MD5), 97 s: 2.9 MiB/s for one stream. The 11.8 MiB/s measured earlier was a multipart upload. |
-| Catalogue, dry run | Stopped after 90 min. The bucket holds 2.9 million objects in 130,358 folders. buckethost 0.3.2 checks every key once per folder: 0.12 s per folder, about 4.5 h to build the pages, then about 14 h to upload them one at a time (0.39 s each). |
+| Catalogue, dry run, whole bucket | Stopped after 90 min. The bucket holds 2.9 million objects in 130,358 folders, nearly all under `wbi/`. buckethost 0.3.2 checks every key once per folder: 0.12 s per folder, about 4.5 h to build the pages, then about 14 h to upload them one at a time (0.39 s each). |
+| Catalogue, dry run, `wbi/` excluded (as the live catalogue is) | 16 pages in 1 s. |
 
 ## Prototype checks (2026-11-04, uploads to Google Drive)
 
