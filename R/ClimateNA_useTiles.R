@@ -1,5 +1,5 @@
 utils::globalVariables(c(
-  "gid", "period", "tileid", "year"
+  "key", "period", "tileid", "year"
 ))
 
 #' Identify ClimateNA tiles overlapping a study area
@@ -117,7 +117,8 @@ getNormalsPeriods <- function(type = NULL, tile = NULL, msy = "Y", gcm = NULL, s
 #' @template ClimateNA_msy
 #' @template ClimateNA_gcmssp
 #'
-#' @return list of Google Drive ids, with names corresponding the tile ids.
+#' @return list of data frames, one per tile (named by tile id), with one row per archive:
+#'   `url`, the archive's public URL, and `md5`, its MD5 checksum as recorded in the tile index.
 #'
 #' @export
 #' @importFrom data.table .SD as.data.table
@@ -138,20 +139,32 @@ getClimateURLs <- function(
     ssp = ssp
   ) |>
     as.data.table()
-  subsetdt <- climate_dt[, .SD, .SDcols = c("tileid", "gid")] |> unique()
+  subsetdt <- climate_dt[, .SD, .SDcols = c("tileid", "key")] |> unique()
+  baseUrl <- .indexBaseUrl()
+  md5 <- .archiveMd5(unique(subsetdt$key))
   url <- lapply(unique(subsetdt$tileid), function(t) {
-    subsetdt[tileid == t, gid]
+    k <- subsetdt[tileid == t, key]
+    data.frame(url = paste0(baseUrl, "/", k), md5 = unname(md5[k]))
   })
   names(url) <- unique(subsetdt$tileid)
 
   return(url)
 }
 
+## The MD5 the tile index records for each archive key, named by key.
+.archiveMd5 <- function(keys, dbfile = ClimateNA_tiles_sqlite()) {
+  db <- sqlite_connect_db(dbfile, readonly = TRUE)
+  on.exit(DBI::dbDisconnect(db), add = TRUE)
+  a <- DBI::dbGetQuery(db, "SELECT key, md5 FROM archives WHERE key = ?", params = list(keys))
+  stats::setNames(a$md5, a$key)[keys]
+}
+
 #' Download and extract multiple archives per tile (by decade)
 #'
 #' @template ClimateNA_tile
 #'
-#' @param climateURLs list of lists of tile URLs, with outer list names corresponding to tile ids.
+#' @param climateURLs list of data frames of tile archives (`url` and `md5`, as returned by
+#'   [getClimateURLs()]), named by tile id.
 #'
 #' @param climatePath character string specifying the directory path to put climate data.
 #'
@@ -160,13 +173,11 @@ getClimateURLs <- function(
 #'   e.g., `c("historical_CMD_sm", "future_CMD_sp")`.
 #'   If `NULL`, the default, then all files will be extracted.
 #'
-#' @return (invisibly) a list of length `tileIDs` containing the result of `preProcess()` calls
+#' @return (invisibly) a list of length `tile`, each holding the extraction messages for that
+#'   tile's archives.
 #'
 #' @export
-#' @importFrom reproducible preProcess
-#' @importFrom utils packageVersion
 getClimateTiles <- function(tile, climateURLs, climatePath, needVars = NULL) {
-  # needVars <- get("needVars", whereInStack("needVars"))
   if (is.null(needVars)) {
     needVars <- ""
   }
@@ -174,90 +185,33 @@ getClimateTiles <- function(tile, climateURLs, climatePath, needVars = NULL) {
   climateVars <- unique(gsub("_normal", "", climateVars)) #normals are in their own archive
   climateVarsGrep <- paste(climateVars, collapse = "|")
 
-  owd <- getwd()
-  on.exit(setwd(owd))
-  lapply(tile, climateURL = climateURLs, function(climateTile, climateURL) {
+  lapply(tile, function(climateTile) {
     workingPath <- file.path(climatePath, climateTile)
     reproducible::checkPath(workingPath, create = TRUE)
-    ow <- setwd(workingPath)
-    on.exit(setwd(ow))
     ## TODO: the zip files are being put inside the tile directory, but should be one level up
     climateTileChar <- paste0("tile_", climateTile)
-    preHashes <- Map(url = climateURL[[as.character(climateTile)]], function(url) {
-      # preProcess(url = googledriveIDtoHumanURL(url))
-      getRemoteMetadata(url = googledriveIDtoHumanURL(url), isGDurl = TRUE)[c(
-        "remoteHash",
-        "targetFile"
-      )]
-    })
-    preProcessOut <- Map(
-      url = climateURL[[as.character(climateTile)]],
-      preHash = preHashes,
-      function(url, preHash) {
-        remoteMD5 <- preHash[["remoteHash"]]
-
-        if (utils::packageVersion("reproducible") >= "3.0.0.9026") {
-          outs <- preProcess(
-            url = googledriveIDtoHumanURL(url),
-            alsoExtract = climateVarsGrep,
-            fun = NA,
-            destinationPath = workingPath
-          ) #,
-          newFiles <- outs$checkSums$actualFile[outs$checkSums$checksum.x != "dir"]
-        } else {
-          remoteMD5 <- preHash[["remoteHash"]]
-          localFile <- preHash$targetFile
-          localMD5 <- if (file.exists(localFile)) unname(tools::md5sum(localFile)) else ""
-          if (!identical(remoteMD5, localMD5)) {
-            for (i in 1:2) {
-              message("Downloading from Google Drive...")
-              dwnld <- googledrive::drive_download(
-                file = googledrive::as_id(url),
-                verbose = TRUE,
-                overwrite = TRUE
-              )
-              localFile <- file.path(getwd(), dwnld$local_path)
-              localMD5 <- unname(tools::md5sum(dwnld$name))
-              if (identical(remoteMD5, localMD5)) {
-                break
-              }
-              if (i == 2) {
-                stop("Failed to correctly download file from Google Drive; please check connection")
-              }
-            }
-          } else {
-            message("skipping new download; local copy of zip already present and correct")
-          }
-          newFiles <- extractJustAFew(workingPath, localFile, climateVarsGrep)
-
-          ##  TODO: how to best use Cache here?
-          # Eliot: suggesting this simple Cache --
-          #  It means that the Cache will be on the tile by date, with essentially no
-          #   digesting other than the url and the path, i.e., content is not assessed
-          #   This will be fine for a single computer, and when there are no climate
-          #   data updates
-          ## ELIOT again: now uses the new preProcess which tests remote data object;
-          #  fixes the above issue
-        }
-        message("extracted to ", workingPath, ":\n", paste(newFiles, collapse = ", "))
-      }
-    ) |>
+    archives <- climateURLs[[as.character(climateTile)]]
+    out <- Map(url = archives$url, md5 = archives$md5, function(url, md5) {
+      zip <- .fetchArchive(url, md5, workingPath)
+      newFiles <- extractJustAFew(workingPath, zip, climateVarsGrep)
+      message("extracted to ", workingPath, ":\n", paste(newFiles, collapse = ", "))
+    }) |>
       Cache(
         .functionName = paste0(
-          "preProcess_climateData_",
+          "fetchClimateTiles_climateData_",
           basename(climatePath),
           "_",
           climateTileChar
         ),
         .cacheExtra = list(
-          preHashes = preHashes,
+          md5 = archives$md5,
           climateVarsGrep = climateVarsGrep,
           workingPath = workingPath
         )
       )
-    names(preProcessOut) <- rep(climateTileChar, length(preProcessOut))
+    names(out) <- rep(climateTileChar, length(out))
 
-    return(preProcessOut)
+    return(out)
   }) |>
     invisible()
 }

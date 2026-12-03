@@ -58,7 +58,7 @@ importFrom(dplyr,
 )
 importFrom(fs,dir_ls)
 importFrom(future.apply,future_lapply)
-importFrom(httr2,request)
+importFrom(googledrive,as_id)
 importFrom(parallel,
   parLapply,
   stopCluster
@@ -70,7 +70,6 @@ importFrom(reproducible,
   Cache,
   checkPath,
   postProcessTo,
-  preProcess,
   prepInputs
 )
 importFrom(sf,
@@ -103,6 +102,5 @@ importFrom(terra,
 importFrom(tools,file_path_sans_ext)
 importFrom(utils,
   getFromNamespace,
-  packageVersion,
   write.table
 )

@@ -11,13 +11,10 @@ assessGoogle <- utils::getFromNamespace("assessGoogle", "reproducible")
 #' @rdname imports
 .whichExtractFn <- utils::getFromNamespace(".whichExtractFn", "reproducible")
 
-#' @rdname imports
-getRemoteMetadata <- utils::getFromNamespace("getRemoteMetadata", "reproducible")
+## climateData downloads the climate archives with httr2 itself (.downloadArchive()).
 
-#' @rdname imports
-googledriveIDtoHumanURL <- utils::getFromNamespace("googledriveIDtoHumanURL", "reproducible")
-
-## reproducible downloads the climate tiles with httr2 but has it only in Suggests, so
-## climateData imports it to make sure it is installed (see getClimateTiles()).
-#' @importFrom httr2 request
+## makeClimateDEM() downloads its DEM from Google Drive through reproducible::prepInputs(), which
+## needs googledrive but has it only in Suggests, so climateData imports it to make sure it is
+## installed.
+#' @importFrom googledrive as_id
 NULL

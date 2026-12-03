@@ -40,10 +40,11 @@ test_that("shipped index: one archives row per published zip", {
   withr::defer(DBI::dbDisconnect(con))
   skip_if_not("archives" %in% DBI::dbListTables(con), "archives table not yet filled")
   types <- intersect(.allowedClimateTypes, DBI::dbListTables(con))
-  gids <- DBI::dbGetQuery(con, paste("SELECT gid FROM", types, collapse = " UNION "))$gid
-  a <- DBI::dbGetQuery(con, "SELECT gid, md5 FROM archives")
-  expect_setequal(a$gid, gids)
+  keys <- DBI::dbGetQuery(con, paste("SELECT key FROM", types, collapse = " UNION "))$key
+  a <- DBI::dbGetQuery(con, "SELECT key, md5 FROM archives")
+  expect_setequal(a$key, keys)
   expect_match(a$md5, "^[0-9a-f]{32}$")
+  expect_match(.indexBaseUrl(f), "^https://object-arbutus[.]alliancecan[.]ca/")
 })
 
 ## the archives live in a bucket: each row names its object by key (see release.base_url)

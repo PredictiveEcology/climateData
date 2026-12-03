@@ -29,3 +29,24 @@ climateDataRelease <- function() {
   )
   as.list(r[1, ])
 }
+
+## The bucket's public URL from the index's release table: an archive's URL is
+## <base_url>/<key>. Indexes from before climateData 2.3.0 point at Google Drive and have none.
+.indexBaseUrl <- function(dbfile = ClimateNA_tiles_sqlite()) {
+  db <- sqlite_connect_db(dbfile, readonly = TRUE)
+  on.exit(DBI::dbDisconnect(db), add = TRUE)
+  url <- if (
+    DBI::dbExistsTable(db, "release") && "base_url" %in% DBI::dbListFields(db, "release")
+  ) {
+    DBI::dbGetQuery(db, "SELECT base_url FROM release LIMIT 1")$base_url
+  }
+  if (length(url) != 1L || is.na(url) || !nzchar(url)) {
+    stop(
+      dbfile,
+      " has no bucket URL (release.base_url): it is a Drive index from before ",
+      "climateData 2.3.0, whose archives are no longer served. Update climateData.",
+      call. = FALSE
+    )
+  }
+  url
+}
