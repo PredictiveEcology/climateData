@@ -244,4 +244,4 @@ m <- merge(a, objs, by = "key", all.x = TRUE, suffixes = c("", "_bucket"))
 stopifnot(!anyNA(m$md5_bucket), m$md5 == m$md5_bucket, m$size == m$size_bucket)
 ```
 
-Then check a random sample of the objects anonymously (e.g. `curl -sI <url>` gives `200` and an ETag equal to the MD5), and run `prepClimateLayers()` once for each archive type on a machine with no credentials. The Drive audit, `data-raw/04-audit_archives.R`, is for the Drive archives of releases before climateData 2.3.0.
+Then check a random sample of the objects anonymously (e.g. `curl -sI <url>` gives `200` and an ETag equal to the MD5), and run `prepClimateLayers()` once for each archive type on a machine with no credentials.

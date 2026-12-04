@@ -3,9 +3,6 @@
 #' @importFrom utils getFromNamespace
 #' @keywords internal
 #' @rdname imports
-assessGoogle <- utils::getFromNamespace("assessGoogle", "reproducible")
-
-#' @rdname imports
 .listFilesInArchive <- utils::getFromNamespace(".listFilesInArchive", "reproducible")
 
 #' @rdname imports
