@@ -158,6 +158,7 @@ zip_batch <- function(spec, manifest, outRoot, masks, fills = character(0)) {
 ## still complete, so zip_batch() keeps it. Small files aren't reported: in the 3 arcmin release
 ## nearly all were variables close to zero in some months (e.g. Eref04, CMD06).
 pipeline_zip_notes <- function(zips, spec) {
+  pipeline_load() # .archiveExpected(); a worker can start without the package
   rel <- vapply(pipeline_subsets(spec$type), \(s) pipeline_zip_relpath(spec, s), character(1))
   rows <- lapply(zips, function(zip) {
     subset <- names(rel)[match(basename(zip), basename(rel))]
