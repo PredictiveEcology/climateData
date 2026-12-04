@@ -42,6 +42,17 @@ available("future_normals")$periods
 climateDataRelease()$release_id
 ```
 
+## Resolution
+
+Two data releases are available, built from the same years and scenarios with DEM tiles of different resolution: 1 arcmin (cells about 1.85 km north to south; the default) and 3 arcmin (about 5.6 km). Choose one with an option, before calling climateData's functions:
+
+```{r, eval = FALSE}
+options(climateData.resolution = "3arcmin")
+climateDataRelease()$release_id # "cna-v7.70-3arcmin"
+```
+
+Downloads and results go into subfolders of `srcdir` and `dstdir` named for the release, so the two never mix.
+
 ## Naming climate variables
 
 Each variable is named `<historical|future>_<VAR>`, adding `_normal` for a 30-year normal:
@@ -139,5 +150,5 @@ table(fc$class, fc$filled) # class: "historical" or "future" archives
 - **What gets downloaded:** the archives are grouped by tile and decade. climateData downloads only the archives it needs for your variables and years:
   - only monthly or only annual variables use their own archives;
   - any request with seasonal variables uses the archive with all variables.
-- **Downloads are kept:** downloaded archives stay in a subfolder of `srcdir` named for the data release (e.g. `climate/inputs/cna-v7.70-3arcmin/`), so later calls reuse them. A new data release downloads into a new subfolder; older ones can be deleted.
+- **Downloads are kept:** downloaded archives stay in a subfolder of `srcdir` named for the data release (e.g. `climate/inputs/cna-v7.70-1arcmin/`), so later calls reuse them, and the rasters go to the same-named subfolder of `dstdir`. A new data release, or the other resolution, uses new subfolders; older ones can be deleted.
 - **Results are cached:** with the reproducible package. If you cache results yourself (as `canClimateData` does), add `climateDataRelease()$release_id` to your cache key, so a new data release replaces your old results.

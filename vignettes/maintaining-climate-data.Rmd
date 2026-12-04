@@ -18,7 +18,7 @@ This vignette is for the package's maintainers and developers. It explains how t
 A *data release* is one full set of ClimateNA outputs, built by one ClimateNA version from DEM tiles at one resolution. It is identified by a `release_id`, such as `cna-v7.70-3arcmin`. A release consists of:
 
 - zip archives in a public bucket on Arbutus, the Digital Research Alliance of Canada's object storage: one per tile and decade (historical and future years) or per tile (normals), each in four variable subsets: `MSY` (all), `M` (monthly), `S` (seasonal) and `Y` (annual);
-- the tile index, `inst/extdata/ClimateNA_tiles.sqlite`, which maps each tile, year or period and subset to an object in the bucket (its `key`, and its MD5), and holds the bucket's address (`base_url` in the `release` table).
+- the tile index, `inst/extdata/ClimateNA_tiles_<resolution>.sqlite` (one per resolution), which maps each tile, year or period and subset to an object in the bucket (its `key`, and its MD5), and holds the bucket's address (`base_url` in the `release` table).
 
 Releases before climateData 2.3.0 kept their archives on Google Drive, and their indexes hold Drive file IDs instead.
 
@@ -230,10 +230,10 @@ The bucket has a browsable catalogue: an `index.html` in every folder, at `<endp
 ## Shipping a release
 
 1. Verify the release (below).
-2. Copy the index into the package:
+2. Copy the index into the package, named for the release's `dem_resolution` (the package ships one index per resolution; `options(climateData.resolution)` chooses which one users read):
 
    ```r
-   file.copy("/path/to/out_root/ClimateNA_tiles.sqlite", "inst/extdata/ClimateNA_tiles.sqlite",
+   file.copy("/path/to/out_root/ClimateNA_tiles.sqlite", "inst/extdata/ClimateNA_tiles_3arcmin.sqlite",
              overwrite = TRUE)
    climateDataRelease() # after devtools::load_all(): shows the new release_id
    ```

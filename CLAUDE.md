@@ -93,14 +93,17 @@ serialization cheap. `stopForInvalidBackend()` centralizes the error path.
 
 ### SQLite schema
 
-The index at `inst/extdata/ClimateNA_tiles.sqlite` holds four main tables —
-`historical`, `historical_normals`, `future`, `future_normals`. `key` is the archive's object
-key in the bucket (its URL is `release.base_url` + `/` + `key`); archives are grouped by decade,
-so many rows share a `key`. `sqlite_connect_db()`
-sets a 60s busy timeout before anything else; lookups (`readonly = TRUE`) open the file
-read-only, and writing connections switch a file to WAL only when they create it. The shipped
-index is left in rollback-journal mode (`build_index()` in `data-raw/pipeline/R/index.R`), so
-read-only lookups work from a library folder the user cannot write to.
+Each data release has its own index: `inst/extdata/ClimateNA_tiles_1arcmin.sqlite` and
+`ClimateNA_tiles_3arcmin.sqlite`. `ClimateNA_tiles_sqlite()` returns the one
+`options(climateData.resolution)` names (`"1arcmin"` by default, set in `.onLoad()`). Each holds
+four main tables — `historical`, `historical_normals`, `future`, `future_normals`. `key` is the
+archive's object key in the bucket (its URL is `release.base_url` + `/` + `key`); archives are
+grouped by decade, so many rows share a `key`. `sqlite_connect_db()` opens lookups
+(`readonly = TRUE`) with SQLite's `immutable=1` (no locks, nothing written beside the file);
+writing connections set a 60s busy timeout first and switch a file to WAL only when they create
+it. The shipped indexes are left in rollback-journal mode (`build_index()` in
+`data-raw/pipeline/R/index.R`), so read-only lookups work from a library folder the user cannot
+write to.
 
 Indexes from before climateData 2.3.0 may hold `checksums_<type>` tables, written by the
 Windows-era build scripts (removed in 2.3.0); the pipeline's index has none. Don't assume they
