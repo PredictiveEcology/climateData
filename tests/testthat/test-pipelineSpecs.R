@@ -82,8 +82,11 @@ test_that("the committed 1 arcmin settings differ from the 3 arcmin ones only in
   skip_if_not(dir.exists(d), "data-raw/pipeline not available")
   a <- yaml::read_yaml(file.path(d, "release.yml"))
   b <- yaml::read_yaml(file.path(d, "release-1arcmin.yml"))
-  expect_identical(b$release_id, "cna-v7.70-1arcmin")
+  ## the same release id but for its resolution, whatever the ClimateNA version
+  expect_identical(a$dem_resolution, "3arcmin")
   expect_identical(b$dem_resolution, "1arcmin")
+  expect_match(a$release_id, "-3arcmin$")
+  expect_identical(b$release_id, sub("-3arcmin$", "-1arcmin", a$release_id))
   same <- setdiff(union(names(a), names(b)), c("release_id", "dem_resolution"))
   expect_identical(b[same], a[same])
 })

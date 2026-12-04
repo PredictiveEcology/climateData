@@ -17,7 +17,7 @@ ClimateNA_tiles_sqlite <- function(resolution = getOption("climateData.resolutio
   valid <- c("1arcmin", "3arcmin")
   if (length(resolution) != 1L || !isTRUE(resolution %in% valid)) {
     stop(
-      "options(climateData.resolution) must be \"",
+      "`resolution` (options(climateData.resolution)) must be \"",
       paste(valid, collapse = "\" or \""),
       "\", not ",
       deparse(resolution),
