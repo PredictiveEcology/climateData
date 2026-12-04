@@ -75,6 +75,20 @@ ClimateNA_path <- function(dataPath, tile = NULL, type = NULL, msy = NULL, gcm =
     })()
 }
 
+#' SQLite `file:` URI that opens `dbfile` immutably
+#'
+#' POSIX paths give `file:///home/...`; Windows paths give `file:///C:/...` (backslashes become `/`, the
+#' drive colon stays). The rest of the path is percent-encoded.
+#'
+#' @keywords internal
+sqlite_immutable_uri <- function(dbfile) {
+  path <- gsub("\\", "/", normalizePath(dbfile, winslash = "/", mustWork = FALSE), fixed = TRUE)
+  drive <- if (grepl("^[A-Za-z]:", path)) substr(path, 1L, 2L) else ""
+  rest <- substring(path, nchar(drive) + 1L)
+  rest <- gsub("%2F", "/", utils::URLencode(rest, reserved = TRUE), fixed = TRUE)
+  paste0("file://", if (nzchar(drive)) "/", drive, rest, "?immutable=1")
+}
+
 #' @keywords internal
 #' @importFrom DBI dbExecute
 #' @importFrom RSQLite dbConnect SQLite
@@ -92,9 +106,15 @@ sqlite_connect_db <- function(dbfile, readonly = FALSE) {
   ## builds a library containing only this package's Depends/Imports/LinkingTo.
   ## climateData therefore declares hms in its own Imports: the requirement is
   ## real and RSQLite does not state it correctly.
+  ## A read-only connection opens the file with SQLite's `immutable=1` URI parameter: SQLite then takes no
+  ## locks and creates no `-wal`/`-shm` files, so reading never writes beside the database (e.g. into the
+  ## installed package folder, which may be read-only or shared). Use it only for a file nobody is changing.
+  ## RSQLite hands a `file:` URI straight to SQLite, so no extra flag is needed beyond `SQLITE_RO`.
+  dbname <- if (isTRUE(readonly)) sqlite_immutable_uri(dbfile) else dbfile
+
   db <- RSQLite::dbConnect(
     drv = RSQLite::SQLite(),
-    dbname = dbfile,
+    dbname = dbname,
     ## `synchronous = NULL`: dbConnect would otherwise run `PRAGMA synchronous` before any busy timeout
     ## is set, which fails at once with "database is locked" when other processes have the file open.
     synchronous = NULL,
@@ -102,13 +122,15 @@ sqlite_connect_db <- function(dbfile, readonly = FALSE) {
     extended_types = TRUE ## for DATETIME -- see note above re: hms
   )
 
-  ## must come first: every statement below waits (ms) for a lock instead of failing at once
-  DBI::dbExecute(db, "PRAGMA busy_timeout = 60000")
-
   if (!isTRUE(readonly)) {
+    ## must come first: every statement below waits (ms) for a lock instead of failing at once
+    DBI::dbExecute(db, "PRAGMA busy_timeout = 60000")
     DBI::dbExecute(db, "PRAGMA synchronous = normal")
     if (isTRUE(newDb)) {
-      DBI::dbExecute(db, "PRAGMA journal_mode = WAL") ## using WAL allows concurrency
+      ## WAL allows concurrent writers while building. Switch back to `journal_mode = DELETE` before the
+      ## file is shipped in inst/extdata (the pipeline's build_index() does): a WAL file creates
+      ## `-wal`/`-shm` files beside it even when only read.
+      DBI::dbExecute(db, "PRAGMA journal_mode = WAL")
     }
   }
 
