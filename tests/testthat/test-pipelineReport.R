@@ -1,8 +1,8 @@
 ## What report.csv adds beyond errors and missing zips (data-raw/pipeline/R/index.R, zips.R):
 ## - release.yml's years, periods, GCMs and SSPs against available(), the package's list of what
 ##   users can request (they were the old scripts' only source; 2.2.3 shipped with a mismatch);
-## - files in a zip that are much smaller than the same variable in its other folders, or not
-##   expected at all (the old audit reported them; a zip with them is still complete).
+## - files in a zip that it should not hold (the old audit reported them; a zip with them is still
+##   complete). Small files aren't reported: nearly all are variables close to zero.
 reportEnv <- function() {
   pipe <- test_path("..", "..", "data-raw", "pipeline", "R")
   skip_if_not(dir.exists(pipe), "data-raw/pipeline not available")
@@ -27,7 +27,7 @@ test_that("release settings that differ from available() become settings rows", 
   expect_identical(sum(grepl("gcms", out$message)), 2L) ## future and future_normals
 })
 
-test_that("small and unexpected files in a zip become one note row each", {
+test_that("unexpected files in a zip become note rows; small files do not", {
   skip_if_not_installed("withr")
   e <- reportEnv()
   spec <- .batchSpecs("historical", tiles = 39L, years = 2011:2012)[[1]]
@@ -46,8 +46,8 @@ test_that("small and unexpected files in a zip become one note row each", {
   withr::with_dir(src, utils::zip(zip, members, flags = "-q"))
 
   notes <- e$pipeline_zip_notes(zip, spec)
-  expect_identical(notes$kind, c("note", "note"))
-  expect_match(notes$message, "small_file.*MAT[.]asc", all = FALSE)
+  expect_identical(notes$kind, "note")
+  expect_false(any(grepl("small_file", notes$message))) ## near-zero variables (e.g. Eref04)
   expect_match(notes$message, "extra.*Thumbs[.]db", all = FALSE)
   expect_true(all(startsWith(notes$message, basename(zip))))
 })

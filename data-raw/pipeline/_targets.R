@@ -174,7 +174,7 @@ mapped <- tar_map(
     deployment = "worker"
   ),
 
-  ## small and unexpected files in the batch's zips: the zips are complete, so these are notes in
+  ## unexpected files in the batch's zips: the zips are complete, so these are notes in
   ## the report rather than errors
   tar_target(
     zip_notes,

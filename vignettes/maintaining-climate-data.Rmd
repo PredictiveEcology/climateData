@@ -146,7 +146,7 @@ When a run ends, read `report.csv` in `out_root`. It is empty when everything wa
 - every error and warning that targets recorded, with the target that raised it;
 - every zip that is missing from the release, because its batch, zip or upload failed;
 - `settings`: years, periods, GCMs or SSPs in `release.yml` that differ from `available()`, the package's list of what users can request (update one or the other, or users will ask for data the release doesn't have);
-- `note`: files in a zip that are under half the size of the same variable in its other folders (a truncated write), or that the zip should not hold. The zip is complete and was published; check the file.
+- `note`: files that a zip should not hold. The zip is complete and was published; check the file.
 
 The same errors are in the targets metadata:
 

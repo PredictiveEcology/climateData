@@ -154,15 +154,16 @@ zip_batch <- function(spec, manifest, outRoot, masks, fills = character(0)) {
   out
 }
 
-## The small and unexpected files in a batch's zips (.archiveCheck()), one "note" row each. A zip
-## with them is still complete, so zip_batch() keeps it; a truncated .asc shows up only here.
+## Unexpected files in a batch's zips (.archiveCheck()'s "extra"), one "note" row each: the zip is
+## still complete, so zip_batch() keeps it. Small files aren't reported: in the 3 arcmin release
+## nearly all were variables close to zero in some months (e.g. Eref04, CMD06).
 pipeline_zip_notes <- function(zips, spec) {
   rel <- vapply(pipeline_subsets(spec$type), \(s) pipeline_zip_relpath(spec, s), character(1))
   rows <- lapply(zips, function(zip) {
     subset <- names(rel)[match(basename(zip), basename(rel))]
     expected <- .archiveExpected(pipeline_zip_rows(spec, subset, basename(zip)), spec$type)
     p <- .archiveCheck(.zipListing(zip), expected)
-    p <- p[p$problem %in% c("small_file", "extra"), , drop = FALSE]
+    p <- p[p$problem == "extra", , drop = FALSE]
     if (nrow(p) == 0) {
       return(NULL)
     }
