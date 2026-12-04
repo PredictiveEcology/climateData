@@ -10,6 +10,7 @@ reportEnv <- function() {
   for (f in c("index.R", "zips.R")) {
     sys.source(file.path(pipe, f), envir = e)
   }
+  e$pipeline_load <- function() invisible(TRUE) ## the tests already have the package
   e
 }
 
@@ -25,6 +26,18 @@ test_that("release settings that differ from available() become settings rows", 
   expect_identical(out$kind, rep("settings", 3))
   expect_match(out$message, "historical years", all = FALSE)
   expect_identical(sum(grepl("gcms", out$message)), 2L) ## future and future_normals
+})
+
+## zip_notes runs on a worker that may start without the package: every branch of the 1 arcmin
+## release's first run failed with "could not find function '.archiveExpected'"
+test_that("pipeline_zip_notes loads the package on its worker", {
+  e <- reportEnv()
+  loaded <- FALSE
+  e$pipeline_load <- function() loaded <<- TRUE
+  spec <- .batchSpecs("historical", tiles = 39L, years = 2011:2012)[[1]]
+  out <- e$pipeline_zip_notes(character(0), spec)
+  expect_true(loaded)
+  expect_identical(nrow(out), 0L)
 })
 
 test_that("unexpected files in a zip become note rows; small files do not", {
