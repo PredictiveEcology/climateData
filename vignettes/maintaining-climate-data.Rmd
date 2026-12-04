@@ -91,7 +91,7 @@ A release whose `_local.R` names no `dem_dir` builds its own DEM tiles in `<out_
 
 Before any batch runs, every release's DEM files are checked: Windows (CRLF) line endings, which ClimateNA needs (`rewrite_asc()` writes them on any platform), square cells at `dem_resolution`, and a lon/lat extent.
 
-The 3 and 1 arcmin releases keep their own DEM folders (`dem_dir`). Each stored ClimateNA period records its DEM file's hash, so changing a single byte of a DEM tile reruns every period of that tile, and a rebuilt tile never matches a used one byte for byte. Rebuilt with the steps above, the 3 arcmin tiles have the same grid for all 81 tiles and the same elevations in 77; tiles 7, 8, 9 and 68 differ in which cells have no elevation.
+The 3 and 1 arcmin releases keep their own DEM folders (`dem_dir`). Each stored ClimateNA period records its DEM file's hash, so changing a single byte of a DEM tile reruns every period of that tile, and a rebuilt tile never matches a used one byte for byte. Rebuilt with the steps above, the 3 arcmin tiles have the same grid for all 81 tiles and the same elevation in every cell both have one; tiles 7, 8, 9 and 68 lack an elevation in 20 cells just outside Canada that the release's tiles have. ClimateNA's outputs on a rebuilt tile with the same elevations (tile 39) are byte-identical to the release's.
 
 ## Where it runs
 

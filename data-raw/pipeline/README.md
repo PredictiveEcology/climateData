@@ -38,6 +38,18 @@ Tile 39 at 3 arcmin, ClimateNA v7.70, uploaded from a compute node to a scratch 
 | Catalogue, dry run, whole bucket | Stopped after 90 min. The bucket holds 2.9 million objects in 130,358 folders, nearly all under `wbi/`. buckethost 0.3.2 checks every key once per folder: 0.12 s per folder, about 4.5 h to build the pages, then about 14 h to upload them one at a time (0.39 s each). |
 | Catalogue, dry run, `wbi/` excluded (as the live catalogue is) | 16 pages in 1 s. |
 
+## DEM devtest (2026-12-03)
+
+A 3 arcmin release with no `dem_dir` (the pipeline builds its DEM tiles), historical 2020-2021, tiles 7, 8, 9, 39 and 68, dry run, on a compute node.
+
+| Check | Result |
+|---|---|
+| Tile grid rule on the GADM boundary | The shipped `tiles.gpkg`: the same 86 tiles and coordinates. |
+| DEM tiles built from GTOPO30 | 81 tiles in 19 s, with the 3 arcmin release's ids and grids. Every cell with an elevation in both has the same value. Tiles 7, 8, 9 and 68 have no elevation in 13, 2, 4 and 1 cells that the release's tiles have, all outside Canada. |
+| Reading the built tiles | The DEM checks pass and terra reads them. Every data row starts with a space, as in the release's tiles: GDAL 3.8 can't read back rows that start with `nan`. |
+| ClimateNA on a built tile | Tile 39, 2020-2021: all 265 output files byte-identical to the release's. Tiles 7, 8, 9 and 68 differ, as their DEM tiles do. |
+| A failed GTOPO30 download (first run) | The DEM build went on with no input; the download now stops the run. |
+
 ## Prototype checks (2026-11-04, uploads to Google Drive)
 
 One tile (39) at 3 arcmin, ClimateNA v7.70, `crew_controller_local(workers = 4)`, dry run. A ClimateNA run took about 45 s per year, so a decade batch takes about 8 minutes.
