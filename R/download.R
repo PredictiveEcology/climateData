@@ -1,9 +1,15 @@
 ## Downloading the archives: public objects in a bucket, each checked against the MD5 that the
 ## tile index records for it (archives.md5).
 
-## Download `url` to `destfile`, retrying on transient failures; HTTP errors propagate.
+## The request for `url`: up to 3 tries, retrying transient HTTP errors and network failures
+## (e.g. a DNS timeout), which httr2 >= 1.0.4 retries only with `retry_on_failure`.
+.archiveRequest <- function(url) {
+  httr2::request(url) |> httr2::req_retry(max_tries = 3, retry_on_failure = TRUE)
+}
+
+## Download `url` to `destfile`; HTTP errors propagate once the tries are used up.
 .downloadArchive <- function(url, destfile) {
-  httr2::request(url) |> httr2::req_retry(max_tries = 3) |> httr2::req_perform(path = destfile)
+  httr2::req_perform(.archiveRequest(url), path = destfile)
   invisible(destfile)
 }
 

@@ -232,3 +232,12 @@ test_that("pipeline_s3_key and pipeline_s3_base_url follow the bucket layout", {
     "https://object-arbutus.alliancecan.ca/529feda02d404836b0e91b1d360b4df0:predictiveecology"
   )
 })
+
+## one DNS timeout failed four upload branches of the 3 arcmin release at once: the anonymous HEAD
+## that checks each upload retries network failures, not only HTTP errors
+test_that("the anonymous HEAD retries network failures", {
+  e <- s3Env()
+  p <- e$pipeline_s3_head_request("https://h/p:b/climateData/r1/x.zip")$policies
+  expect_true(p$retry_on_failure)
+  expect_identical(p$retry_max_tries, 3)
+})

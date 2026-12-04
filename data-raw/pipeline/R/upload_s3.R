@@ -72,11 +72,7 @@ pipeline_s3_put <- function(remote, bucket, key, zip) {
 ## An anonymous HEAD of a public URL, as a user's download sees it: list(status, size, md5 (the
 ## ETag), modified (epoch seconds)). An HTTP error status is returned, not raised.
 pipeline_s3_head <- function(url) {
-  resp <- httr2::request(url) |>
-    httr2::req_method("HEAD") |>
-    httr2::req_error(is_error = function(resp) FALSE) |>
-    httr2::req_retry(max_tries = 3) |>
-    httr2::req_perform()
+  resp <- httr2::req_perform(pipeline_s3_head_request(url))
   hdr <- function(name) httr2::resp_header(resp, name) %||% NA_character_
   modified <- hdr("Last-Modified")
   list(
@@ -85,6 +81,15 @@ pipeline_s3_head <- function(url) {
     md5 = gsub('"', "", hdr("ETag")),
     modified = if (is.na(modified)) NA_real_ else as.numeric(curl::parse_date(modified))
   )
+}
+
+## The HEAD request: up to 3 tries, retrying transient HTTP errors and network failures (a DNS
+## timeout failed four upload branches of the 3 arcmin release at once).
+pipeline_s3_head_request <- function(url) {
+  httr2::request(url) |>
+    httr2::req_method("HEAD") |>
+    httr2::req_error(is_error = function(resp) FALSE) |>
+    httr2::req_retry(max_tries = 3, retry_on_failure = TRUE)
 }
 
 ## Every zip path below the release that a batch can produce.

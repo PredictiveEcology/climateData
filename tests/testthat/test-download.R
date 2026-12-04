@@ -139,3 +139,10 @@ test_that("one zip downloads from the bucket and matches the shipped index", {
   p <- .fetchArchive(paste0(.indexBaseUrl(), "/", row$key), row$md5, withr::local_tempdir())
   expect_identical(unname(tools::md5sum(p)), row$md5)
 })
+
+## a DNS or connection failure (curl error, no HTTP status) is retried, not only HTTP errors
+test_that("archive downloads retry network failures", {
+  p <- .archiveRequest("https://h/c:b/climateData/r1/historical/MSY/39_MSY_2011.zip")$policies
+  expect_true(p$retry_on_failure)
+  expect_identical(p$retry_max_tries, 3)
+})
