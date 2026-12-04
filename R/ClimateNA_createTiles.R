@@ -358,7 +358,8 @@ checksums_sql <- function(dbfile, type) {
   invisible(db)
 }
 
-## One fingerprint per published zip (see data-raw/06-archive_fingerprints.R).
+## One fingerprint per published zip, written by the pipeline (build_index() in
+## data-raw/pipeline/R/index.R).
 ## Written with explicit SQL types: dplyr::rows_*() would remap them.
 .archivesColumns <- c("key", "type", "zipfile", "md5", "n_files", "size", "verified")
 
