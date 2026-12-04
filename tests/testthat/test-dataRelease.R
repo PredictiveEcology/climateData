@@ -37,7 +37,7 @@ test_that("climateDataRelease reads the shipped index in place, read-only", {
   skip_if_not_installed("withr")
   d <- withr::local_tempdir()
   f <- file.path(d, "ClimateNA_tiles.sqlite")
-  file.copy(ClimateNA_tiles_sqlite(), f)
+  file.copy(ClimateNA_tiles_sqlite("3arcmin"), f)
   Sys.chmod(d, "0555")
   withr::defer(Sys.chmod(d, "0755"))
 
@@ -96,33 +96,40 @@ test_that(".releaseWrite stores the bucket's base URL", {
 ## A new release's zips keep the old names. In a srcdir filled from the old index, reproducible
 ## found 39_Y_2020.zip and its extracted files present, skipped the new download, and the old
 ## data (MAR, no rsds) were used (checked 2026-11-05).
+## downloads, mosaics and outputs of one data release never mix with another's: with both
+## resolutions installed, a dstdir used for one must not serve the other's rasters
 test_that("prepClimateLayers downloads and mosaics in a folder named for the data release", {
   skip_if_not_installed("withr")
-  d <- withr::local_tempdir("test_releaseSrcdir_")
-  got <- character(0)
-  testthat::local_mocked_bindings(
-    getClimateURLs = function(...) character(0),
-    getClimateTiles = function(tile, climateURLs, climatePath, needVars = NULL) {
-      got <<- c(got, download = climatePath)
-      NULL
-    },
-    .stopIfMissingClimateDirs = function(allDirs) invisible(allDirs),
-    buildClimateMosaics = function(...) {
-      got <<- c(got, mosaic = list(...)$srcdir)
-      stop("stop after mosaics")
-    }
-  )
-  vars <- list(
-    MAT = list(
-      vars = "historical_MAT",
-      fun = quote(calcAsIs),
-      .dots = list(historical_years = 2020)
+  for (res in c("1arcmin", "3arcmin")) {
+    withr::local_options(climateData.resolution = res)
+    d <- withr::local_tempdir("test_releaseSrcdir_")
+    got <- character(0)
+    testthat::local_mocked_bindings(
+      getClimateURLs = function(...) character(0),
+      getClimateTiles = function(tile, climateURLs, climatePath, needVars = NULL) {
+        got <<- c(got, download = climatePath)
+        NULL
+      },
+      .stopIfMissingClimateDirs = function(allDirs) invisible(allDirs),
+      buildClimateMosaics = function(...) {
+        got <<- c(got, mosaic = list(...)$srcdir, out = list(...)$dstdir)
+        stop("stop after mosaics")
+      }
     )
-  )
-  expect_error(
-    prepClimateLayers(vars, srcdir = d, dstdir = file.path(d, "out"), tile = 39),
-    "stop after mosaics"
-  )
-  want <- file.path(d, climateDataRelease()$release_id, "historical")
-  expect_identical(unname(got), c(want, want))
+    vars <- list(
+      MAT = list(
+        vars = "historical_MAT",
+        fun = quote(calcAsIs),
+        .dots = list(historical_years = 2020)
+      )
+    )
+    expect_error(
+      prepClimateLayers(vars, srcdir = d, dstdir = file.path(d, "out"), tile = 39),
+      "stop after mosaics"
+    )
+    id <- climateDataRelease()$release_id
+    expect_match(id, res, fixed = TRUE)
+    want <- file.path(d, id, "historical")
+    expect_identical(unname(got), c(want, want, file.path(d, "out", id)))
+  }
 })

@@ -1,15 +1,28 @@
 #' Paths to ClimateNA tile data
 #'
-#' - `ClimateNA_tiles_sqlite()`: path to a SQLite database used to look up e.g. urls to climate data
-#'   for each tile.
+#' - `ClimateNA_tiles_sqlite()`: path to the SQLite database (the tile index) used to look up e.g.
+#'   urls to climate data for each tile. Each data release has its own: one per resolution.
 #' - `ClimateNA_tiles_gpkg()`: path to a GeoPackage file defining the tile locations and extents.
+#'
+#' @param resolution character. The resolution of the data release: `"1arcmin"` or `"3arcmin"`.
+#'   Defaults to `options(climateData.resolution)`, which is `"1arcmin"` unless set.
 #'
 #' @return character. file path.
 #'
 #' @export
 #' @rdname ClimateNA_tiles_data
-ClimateNA_tiles_sqlite <- function() {
-  system.file("extdata/ClimateNA_tiles.sqlite", package = "climateData")
+ClimateNA_tiles_sqlite <- function(resolution = getOption("climateData.resolution", "1arcmin")) {
+  valid <- c("1arcmin", "3arcmin")
+  if (length(resolution) != 1L || !isTRUE(resolution %in% valid)) {
+    stop(
+      "options(climateData.resolution) must be \"",
+      paste(valid, collapse = "\" or \""),
+      "\", not ",
+      deparse(resolution),
+      call. = FALSE
+    )
+  }
+  system.file("extdata", paste0("ClimateNA_tiles_", resolution, ".sqlite"), package = "climateData")
 }
 
 #' @export

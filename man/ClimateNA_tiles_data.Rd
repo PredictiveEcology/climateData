@@ -5,17 +5,23 @@
 \alias{ClimateNA_tiles_gpkg}
 \title{Paths to ClimateNA tile data}
 \usage{
-ClimateNA_tiles_sqlite()
+ClimateNA_tiles_sqlite(
+  resolution = getOption("climateData.resolution", "1arcmin")
+)
 
 ClimateNA_tiles_gpkg()
+}
+\arguments{
+\item{resolution}{character. The resolution of the data release: \code{"1arcmin"} or \code{"3arcmin"}.
+Defaults to \code{options(climateData.resolution)}, which is \code{"1arcmin"} unless set.}
 }
 \value{
 character. file path.
 }
 \description{
 \itemize{
-\item \code{ClimateNA_tiles_sqlite()}: path to a SQLite database used to look up e.g. urls to climate data
-for each tile.
+\item \code{ClimateNA_tiles_sqlite()}: path to the SQLite database (the tile index) used to look up e.g.
+urls to climate data for each tile. Each data release has its own: one per resolution.
 \item \code{ClimateNA_tiles_gpkg()}: path to a GeoPackage file defining the tile locations and extents.
 }
 }

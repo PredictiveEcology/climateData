@@ -142,18 +142,21 @@ test_that("getClimateTiles extracts only the requested variables", {
   expect_false(file.exists(file.path(d, "39", "2011", "PPT01.asc")))
 })
 
-test_that("one zip downloads from the bucket and matches the shipped index", {
+test_that("one zip downloads from the bucket and matches the shipped index, at each resolution", {
   skip_on_cran()
   skip_if_not_installed("withr")
   skip_if_offline("object-arbutus.alliancecan.ca")
-  db <- sqlite_connect_db(ClimateNA_tiles_sqlite(), readonly = TRUE)
-  row <- DBI::dbGetQuery(
-    db,
-    "SELECT key, md5 FROM archives WHERE type = 'historical_normals' ORDER BY size LIMIT 1"
-  )
-  DBI::dbDisconnect(db)
-  p <- .fetchArchive(paste0(.indexBaseUrl(), "/", row$key), row$md5, withr::local_tempdir())
-  expect_identical(unname(tools::md5sum(p)), row$md5)
+  for (res in c("1arcmin", "3arcmin")) {
+    f <- ClimateNA_tiles_sqlite(res)
+    db <- sqlite_connect_db(f, readonly = TRUE)
+    row <- DBI::dbGetQuery(
+      db,
+      "SELECT key, md5 FROM archives WHERE type = 'historical_normals' ORDER BY size LIMIT 1"
+    )
+    DBI::dbDisconnect(db)
+    p <- .fetchArchive(paste0(.indexBaseUrl(f), "/", row$key), row$md5, withr::local_tempdir())
+    expect_identical(unname(tools::md5sum(p)), row$md5)
+  }
 })
 
 ## a DNS or connection failure (curl error, no HTTP status) is retried, not only HTTP errors

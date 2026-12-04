@@ -88,9 +88,11 @@ extractTimes <- function(climateVarsList, type) {
 #' Prepare rasters for derived and 'as-is' climate variables
 #'
 #' Archives are downloaded and extracted to a subfolder of `srcdir` named for the data release
-#' (`climateDataRelease()$release_id`, e.g. `cna-v7.70-3arcmin`). A new release's archives keep
-#' the earlier names, so they would otherwise not replace files already in `srcdir`. Folders
-#' from earlier releases are not used again and can be deleted.
+#' (`climateDataRelease()$release_id`, e.g. `cna-v7.70-1arcmin`), and the rasters are written to
+#' the subfolder of `dstdir` of the same name. A new release's archives keep the earlier names,
+#' and the 1 and 3 arcmin releases' files have the same names, so they would otherwise not
+#' replace files already there. Folders from earlier releases are not used again and can be
+#' deleted. `options(climateData.resolution)` chooses the release (see [ClimateNA_tiles_sqlite()]).
 #'
 #' @template climVarsList
 #'
@@ -203,10 +205,11 @@ prepClimateLayers <- function(
       (is.null(tile) && !is.null(studyArea) && !is.null(rasterToMatch)) ## pass sA/RTM but not tile
   )
 
-  ## one folder per data release: a new release's zips keep the old names, and reproducible skips
-  ## the download when a zip of that name and its files are already in the folder
-  climatePath <- file.path(srcdir, climateDataRelease()$release_id)
-  climatePathOut <- dstdir
+  ## one folder per data release, for downloads and outputs: a new release's zips keep the old
+  ## names, and the two resolutions' files have the same names
+  releaseId <- climateDataRelease()$release_id
+  climatePath <- file.path(srcdir, releaseId)
+  climatePathOut <- file.path(dstdir, releaseId)
 
   ## need full study area perimeter w/o subpolygons
   if (!is.null(studyArea)) {
@@ -511,6 +514,7 @@ prepClimateLayers <- function(
   digest4cache <- c(
     "climatePathOut",
     "currentModuleName",
+    "releaseId",
     .allowedClimDotsNames,
     "rasterToMatch",
     "studyArea",
