@@ -113,8 +113,9 @@ build_index <- function(
 }
 
 ## Write <outRoot>/report.csv: every error and warning targets has recorded, and every subset zip
-## that is missing from the uploads (its batch, zip or upload failed). Empty when all is well.
-build_report <- function(index, specs, uploads, outRoot) {
+## that is missing from the uploads (its batch, zip or upload failed), with `settings` and `notes`
+## rows. Empty when all is well.
+build_report <- function(index, specs, uploads, outRoot, settings = NULL, notes = NULL) {
   meta <- targets::tar_meta(fields = c("error", "warnings"), store = targets::tar_path_store())
   problems <- rbind(
     data.frame(target = meta$name, kind = "error", message = meta$error)[!is.na(meta$error), ],
@@ -130,8 +131,54 @@ build_report <- function(index, specs, uploads, outRoot) {
     }
     data.frame(target = spec$id, kind = "incomplete", message = paste("not uploaded:", rel))
   })
-  problems <- do.call(rbind, c(list(problems), missing))
+  ## `settings`: pipeline_settings_vs_available(); `notes`: pipeline_zip_notes(), all batches
+  problems <- do.call(rbind, c(list(problems), missing, list(settings, notes)))
   out <- file.path(outRoot, "report.csv")
   utils::write.csv(problems, out, row.names = FALSE)
   out
+}
+
+## release.yml's years, periods, GCMs and SSPs for each type it builds, against available() (what
+## users can request): one "settings" row per field that differs. The old build scripts read these
+## from available(); 2.2.3 shipped an index that stopped short of it.
+pipeline_settings_vs_available <- function(cfg) {
+  span <- function(x) seq(as.integer(x[[1]]), as.integer(x[[2]]))
+  ours <- list(
+    historical = list(years = span(cfg$historical_years)),
+    future = list(years = span(cfg$future_years), gcms = unlist(cfg$gcms), ssps = unlist(cfg$ssps)),
+    historical_normals = list(periods = unlist(cfg$historical_periods)),
+    future_normals = list(
+      periods = unlist(cfg$future_periods),
+      gcms = unlist(cfg$gcms),
+      ssps = unlist(cfg$ssps)
+    )
+  )
+  listed <- function(x) if (length(x) == 0) "none" else paste(utils::head(x, 10), collapse = ", ")
+  rows <- list()
+  for (type in intersect(names(ours), unlist(cfg$types))) {
+    av <- available(type)
+    for (field in names(ours[[type]])) {
+      a <- as.character(ours[[type]][[field]])
+      b <- as.character(av[[field]])
+      if (!setequal(a, b)) {
+        rows[[length(rows) + 1]] <- data.frame(
+          target = "release.yml",
+          kind = "settings",
+          message = paste0(
+            type,
+            " ",
+            field,
+            ": not in release.yml: ",
+            listed(setdiff(b, a)),
+            "; not in available(): ",
+            listed(setdiff(a, b))
+          )
+        )
+      }
+    }
+  }
+  if (length(rows) == 0) {
+    return(data.frame(target = character(0), kind = character(0), message = character(0)))
+  }
+  do.call(rbind, rows)
 }

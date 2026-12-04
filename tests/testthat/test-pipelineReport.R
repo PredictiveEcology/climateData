@@ -1,0 +1,52 @@
+## What report.csv adds beyond errors and missing zips (data-raw/pipeline/R/index.R, zips.R):
+## - release.yml's years, periods, GCMs and SSPs against available(), the package's list of what
+##   users can request (they were the old scripts' only source; 2.2.3 shipped with a mismatch);
+## - files in a zip that are much smaller than the same variable in its other folders, or not
+##   expected at all (the old audit reported them; a zip with them is still complete).
+reportEnv <- function() {
+  pipe <- test_path("..", "..", "data-raw", "pipeline", "R")
+  skip_if_not(dir.exists(pipe), "data-raw/pipeline not available")
+  e <- new.env()
+  for (f in c("index.R", "zips.R")) {
+    sys.source(file.path(pipe, f), envir = e)
+  }
+  e
+}
+
+test_that("release settings that differ from available() become settings rows", {
+  e <- reportEnv()
+  cfg <- yaml::read_yaml(test_path("..", "..", "data-raw", "pipeline", "release.yml"))
+  expect_identical(nrow(e$pipeline_settings_vs_available(cfg)), 0L)
+
+  cfg$historical_years[[2]] <- 2024
+  cfg$gcms <- list("CanESM5")
+  out <- e$pipeline_settings_vs_available(cfg)
+  expect_identical(out$kind, rep("settings", 3))
+  expect_match(out$message, "historical years", all = FALSE)
+  expect_identical(sum(grepl("gcms", out$message)), 2L) ## future and future_normals
+})
+
+test_that("small and unexpected files in a zip become one note row each", {
+  skip_if_not_installed("withr")
+  e <- reportEnv()
+  spec <- .batchSpecs("historical", tiles = 39L, years = 2011:2012)[[1]]
+  folders <- .periodFolder(spec$type, spec$periods, spec$msy, spec$gcm, spec$ssp)
+  src <- withr::local_tempdir()
+  for (f in folders) {
+    dir.create(file.path(src, f))
+  }
+  writeLines(strrep("1", 100), file.path(src, folders[1], "MAT.asc"))
+  writeLines("1", file.path(src, folders[2], "MAT.asc")) ## under half the other's size
+  writeLines("x", file.path(src, folders[1], "Thumbs.db"))
+  out <- withr::local_tempdir()
+  zip <- e$pipeline_zip_path(out, spec, "MSY")
+  dir.create(dirname(zip), recursive = TRUE)
+  members <- c(file.path(folders, "MAT.asc"), file.path(folders[1], "Thumbs.db"))
+  withr::with_dir(src, utils::zip(zip, members, flags = "-q"))
+
+  notes <- e$pipeline_zip_notes(zip, spec)
+  expect_identical(notes$kind, c("note", "note"))
+  expect_match(notes$message, "small_file.*MAT[.]asc", all = FALSE)
+  expect_match(notes$message, "extra.*Thumbs[.]db", all = FALSE)
+  expect_true(all(startsWith(notes$message, basename(zip))))
+})

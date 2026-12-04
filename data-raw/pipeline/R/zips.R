@@ -153,3 +153,25 @@ zip_batch <- function(spec, manifest, outRoot, masks, fills = character(0)) {
   }
   out
 }
+
+## The small and unexpected files in a batch's zips (.archiveCheck()), one "note" row each. A zip
+## with them is still complete, so zip_batch() keeps it; a truncated .asc shows up only here.
+pipeline_zip_notes <- function(zips, spec) {
+  rel <- vapply(pipeline_subsets(spec$type), \(s) pipeline_zip_relpath(spec, s), character(1))
+  rows <- lapply(zips, function(zip) {
+    subset <- names(rel)[match(basename(zip), basename(rel))]
+    expected <- .archiveExpected(pipeline_zip_rows(spec, subset, basename(zip)), spec$type)
+    p <- .archiveCheck(.zipListing(zip), expected)
+    p <- p[p$problem %in% c("small_file", "extra"), , drop = FALSE]
+    if (nrow(p) == 0) {
+      return(NULL)
+    }
+    data.frame(
+      target = spec$id,
+      kind = "note",
+      message = paste0(basename(zip), ": ", p$problem, " ", p$item)
+    )
+  })
+  do.call(rbind, rows) %||%
+    data.frame(target = character(0), kind = character(0), message = character(0))
+}
