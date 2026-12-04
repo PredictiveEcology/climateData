@@ -41,8 +41,8 @@ bucket:
   prefix: climateData
 
 ## The bucket's browsable catalogue (buckethost::generateIndexes()), refreshed after uploads. It
-## rewrites every page in the bucket, so these match the settings of the bucket's other users:
-## a heading of null shows the bucket's name. `exclude`: folders left out of the catalogue (the
+## rewrites every page outside the excluded folders, so these match the settings of the bucket's
+## other users: a heading of null shows the bucket's name. `exclude`: folders left out of the catalogue (the
 ## live catalogue leaves out wbi/, about 2.9 million objects).
 catalogue:
   heading: null
