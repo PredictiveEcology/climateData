@@ -221,7 +221,7 @@ list(
   ## the tile grid rule is shown to give the shipped tiles.gpkg (data-raw/pipeline/R/dem.R)
   if (pipeline_dem_mode(local)) {
     list(
-      tar_target(gtopo30, pipeline_gtopo30(out_root), format = "file"),
+      tar_target(gtopo30, pipeline_gtopo30(out_root), format = "file", error = "stop"),
       tar_target(tile_grid, pipeline_tile_grid_check(canada), format = "file", error = "stop"),
       tar_target(
         dem_built,
