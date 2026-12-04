@@ -107,8 +107,19 @@
   )
   f <- f[order(tileID(f))]
   for (x in f) {
+    .ascSpaceRows(x)
     rewrite_asc(x)
     .demCheck(x, resolutionDeg)
   }
   f
+}
+
+## Starts every data row of an .asc file with a space, as in the DEM tiles the releases use: GDAL
+## (3.8) writes rows that start with "nan", then can't read the file back.
+.ascSpaceRows <- function(f) {
+  x <- readLines(f, warn = FALSE)
+  header <- grepl("^(ncols|nrows|xll|yll|cellsize|dx|dy|nodata_value)", x, ignore.case = TRUE)
+  bare <- !header & !startsWith(x, " ")
+  x[bare] <- paste0(" ", x[bare])
+  writeLines(x, f)
 }

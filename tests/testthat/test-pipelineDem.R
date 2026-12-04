@@ -149,6 +149,24 @@ test_that("DEM tiles are cut by tile id, at the release's resolution, with CRLF 
   expect_false(file.exists(file.path(d, "can_dem_2.asc")))
 })
 
+## GDAL (3.8) writes .asc rows that start with "nan" and then can't read them back; the DEM tiles
+## the releases use start every data row with a space, which GDAL and ClimateNA both read
+test_that("DEM tiles whose rows start with a missing cell read back", {
+  skip_if_not_installed("withr")
+  dem <- demInput()
+  v <- terra::values(dem, mat = FALSE)
+  xy <- terra::xyFromCell(dem, seq_along(v))
+  v[xy[, 1] < 0.1 & xy[, 2] > 0.8] <- NA ## the first data row starts with a missing cell
+  terra::values(dem) <- v
+  f <- .buildDemTiles(dem, box(), twoTiles(), 0.1, withr::local_tempdir())
+  rows <- readLines(f)[-(1:6)]
+  expect_true(all(startsWith(rows, " ")))
+  expect_true(any(startsWith(rows, " nan")))
+  r <- terra::values(terra::rast(f), mat = FALSE)
+  expect_gt(sum(is.na(r)), 0)
+  expect_gt(sum(!is.na(r)), 0)
+})
+
 test_that("DEM tiles need tile ids in row order", {
   skip_if_not_installed("withr")
   tiles <- twoTiles()
