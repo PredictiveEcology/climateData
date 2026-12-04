@@ -66,3 +66,42 @@ test_that("rewrite_asc() writes CRLF line ends on every platform", {
   expect_true(all(b[lf - 1] == as.raw(13)))
   expect_no_error(.demCheck(f, 0.05))
 })
+
+## The tile grid (inst/extdata/tiles.gpkg): a 10 x 10 grid over the boundary's bounding box, holes
+## filled, keeping the cells that intersect it, numbered in grid order. An L-shaped "country" whose
+## upper-right notch starts at 5.5 drops the 16 cells wholly inside the notch; a hole covering four
+## whole cells drops none of them.
+lShape <- function(hole = FALSE) {
+  outer <- rbind(c(0, 0), c(10, 0), c(10, 5.5), c(5.5, 5.5), c(5.5, 10), c(0, 10), c(0, 0))
+  rings <- list(outer)
+  if (hole) {
+    rings <- c(rings, list(rbind(c(1.5, 1.5), c(1.5, 4.5), c(4.5, 4.5), c(4.5, 1.5), c(1.5, 1.5))))
+  }
+  sf::st_sf(geom = sf::st_sfc(sf::st_polygon(rings), crs = 4326))
+}
+
+test_that("the tile grid keeps the cells that intersect the boundary, numbered in grid order", {
+  g <- .tileGrid(lShape())
+  expect_named(g, c("id", "geom"))
+  expect_identical(g$id, 1:84)
+  first <- sf::st_bbox(g[1, ])
+  expect_equal(unname(as.vector(first)), c(0, 0, 1, 1))
+  centres <- sf::st_coordinates(sf::st_centroid(sf::st_geometry(g)))
+  expect_false(any(centres[, "X"] > 6 & centres[, "Y"] > 6))
+})
+
+test_that("the tile grid fills holes, as data-raw/02 did", {
+  expect_identical(nrow(.tileGrid(lShape(hole = TRUE))), 84L)
+})
+
+test_that("tile grids compare equal only with the same ids and polygons", {
+  a <- .tileGrid(lShape())
+  expect_true(.sameTileGrid(a, a))
+  shifted <- a
+  sf::st_geometry(shifted) <- sf::st_geometry(a) + c(0.01, 0)
+  sf::st_crs(shifted) <- 4326
+  expect_false(.sameTileGrid(a, shifted))
+  renumbered <- a
+  renumbered$id <- rev(a$id)
+  expect_false(.sameTileGrid(a, renumbered))
+})

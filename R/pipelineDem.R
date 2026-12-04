@@ -48,3 +48,30 @@
   }
   invisible(file)
 }
+
+## The tile grid (inst/extdata/tiles.gpkg) from a boundary (sf, lon/lat; GADM 4.1 level 0 Canada):
+## holes filled, a 10 x 10 grid over its bounding box, the cells that intersect it kept and numbered
+## in grid order. This reproduces the shipped grid exactly (checked 2026-12-03, 86 tiles).
+.tileGrid <- function(boundary) {
+  geom <- lapply(sf::st_geometry(boundary), function(p) {
+    if (inherits(p, "MULTIPOLYGON")) {
+      sf::st_multipolygon(lapply(p, function(q) q[1]))
+    } else {
+      sf::st_polygon(p[1])
+    }
+  })
+  filled <- sf::st_sfc(geom, crs = sf::st_crs(boundary))
+  grid <- sf::st_make_grid(filled, n = c(10, 10))
+  grid <- grid[lengths(sf::st_intersects(grid, filled)) > 0]
+  sf::st_sf(id = seq_along(grid), geom = grid)
+}
+
+## Whether two tile grids have the same ids and the same polygons (coordinates within 1e-9).
+.sameTileGrid <- function(a, b) {
+  if (!identical(as.integer(a$id), as.integer(b$id))) {
+    return(FALSE)
+  }
+  ca <- sf::st_coordinates(sf::st_geometry(a))
+  cb <- sf::st_coordinates(sf::st_geometry(b))
+  identical(dim(ca), dim(cb)) && max(abs(ca[, 1:2] - cb[, 1:2])) < 1e-9
+}
