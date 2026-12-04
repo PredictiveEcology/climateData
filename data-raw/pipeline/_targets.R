@@ -208,7 +208,23 @@ list(
   tar_target(base_url, pipeline_s3_base_url(bucket)),
   tar_target(catalogue_settings, cfg[["catalogue"]]),
   tar_target(climatena_dir, climatena_dir_path),
-  tar_target(dem_dir, dem_dir_path),
+  ## the DEM tiles: the folder _local.R names, or (with none) built from the GTOPO30 mosaic once
+  ## the tile grid rule is shown to give the shipped tiles.gpkg (data-raw/pipeline/R/dem.R)
+  if (pipeline_dem_mode(local)) {
+    list(
+      tar_target(gtopo30, pipeline_gtopo30(out_root), format = "file"),
+      tar_target(tile_grid, pipeline_tile_grid_check(canada), format = "file", error = "stop"),
+      tar_target(
+        dem_built,
+        pipeline_build_dem(gtopo30, canada, dem_resolution, out_root, tile_grid),
+        format = "file",
+        error = "stop"
+      ),
+      tar_target(dem_dir, dirname(dem_built[1]))
+    )
+  } else {
+    tar_target(dem_dir, dem_dir_path)
+  },
   tar_target(out_root, out_root_path),
   ## the DEM folder's tiles, listed on every run: adding or removing a DEM file changes neither
   ## dem_dir nor the tile subset (an unchanged list rebuilds nothing)

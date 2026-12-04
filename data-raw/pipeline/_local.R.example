@@ -8,7 +8,10 @@ local <- list(
   ## an unpacked ClimateNA release, mounted read-only into the containers
   climatena_dir = "/path/to/ClimateNA_v7.70",
 
-  ## DEM tiles (can_dem_<tile>.asc, Windows line endings) at the release's resolution
+  ## DEM tiles (can_dem_<tile>.asc, Windows line endings) at the release's resolution. Leave it out
+  ## for a new release: the pipeline then builds them under <out_root>/dem/ from the GTOPO30 mosaic.
+  ## The 3 and 1 arcmin releases set it (their own DEM folders), since a rebuilt tile never matches
+  ## a used one byte for byte, and any change reruns every ClimateNA period of that tile.
   dem_dir = "/path/to/ClimateNA_data/dem",
 
   ## everything the pipeline writes: raw/, zips/, _targets/, logs, the index and the report.
