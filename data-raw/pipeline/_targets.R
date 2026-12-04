@@ -216,7 +216,12 @@ list(
   ## the DEM files themselves, so what is built from them follows their contents. This and the
   ## other release-wide inputs stop the run when they fail: under error = "null" one failure
   ## would become an error in every branch
-  tar_target(dem_files, pipeline_dem_files(dem_dir, tiles), format = "file", error = "stop"),
+  tar_target(
+    dem_files,
+    pipeline_dem_files(dem_dir, tiles, dem_resolution),
+    format = "file",
+    error = "stop"
+  ),
   ## the cells each tile's zips set to NODATA (no DEM elevation, centre outside Canada; #40),
   ## and its land cells
   tar_target(canada, pipeline_canada(out_root), format = "file"),

@@ -18,7 +18,10 @@ ClimateNA_tiles_gpkg <- function() {
   system.file("extdata/tiles.gpkg", package = "climateData")
 }
 
-#' Rewrite a `.asc` raster file to use Windows (CR) line-endings
+#' Rewrite a `.asc` raster file to use Windows (CRLF) line-endings
+#'
+#' ClimateNA reads DEM files only with Windows line endings. The file is rewritten with CRLF line
+#' endings on every platform.
 #'
 #' @param f character. path to a `.asc` raster file
 #'
@@ -26,7 +29,14 @@ ClimateNA_tiles_gpkg <- function() {
 #' @importFrom utils write.table
 rewrite_asc <- function(f) {
   readLines(f, warn = FALSE) |>
-    utils::write.table(f, row.names = FALSE, col.names = FALSE, quote = FALSE, append = FALSE)
+    utils::write.table(
+      f,
+      row.names = FALSE,
+      col.names = FALSE,
+      quote = FALSE,
+      append = FALSE,
+      eol = "\r\n"
+    )
 
   return(invisible(NULL))
 }
