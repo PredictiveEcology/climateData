@@ -43,6 +43,22 @@ test_that("an index without a base URL stops naming the file", {
   }
 })
 
+## makeClimateDEM()'s DEMdestinationPath, like prepInputs() before it, need not exist yet
+test_that("a download creates its folder", {
+  skip_if_not_installed("withr")
+  d <- file.path(withr::local_tempdir(), "not", "yet")
+  url <- "https://h/c:b/climateData/dem/gtopo30Canada.zip"
+  full <- withr::local_tempfile()
+  writeLines("zip", full)
+  testthat::local_mocked_bindings(.downloadArchive = function(url, destfile) {
+    file.copy(full, destfile, overwrite = TRUE)
+    invisible(destfile)
+  })
+  p <- .fetchArchive(url, unname(tools::md5sum(full)), d)
+  expect_identical(p, file.path(d, basename(url)))
+  expect_true(file.exists(p))
+})
+
 test_that("a local zip with the right MD5 isn't downloaded", {
   skip_if_not_installed("withr")
   d <- withr::local_tempdir()

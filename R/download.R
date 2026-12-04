@@ -21,6 +21,7 @@
   if (file.exists(dest) && identical(unname(tools::md5sum(dest)), md5)) {
     return(dest)
   }
+  dir.create(dir, recursive = TRUE, showWarnings = FALSE)
   got <- NA_character_
   for (i in 1:2) {
     tmp <- tempfile(paste0(basename(url), "."), tmpdir = dir, fileext = ".part")

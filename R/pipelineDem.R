@@ -111,7 +111,31 @@
     rewrite_asc(x)
     .demCheck(x, resolutionDeg)
   }
+  .demTilesInPolygons(f, tiles)
   f
+}
+
+## Stops, naming the file, unless each DEM tile (can_dem_<id>.asc) lies within its tile polygon's
+## bounding box, give or take one cell (cropping snaps outwards). The file names come from
+## terra::makeTiles()'s numbering, which this checks against the tile ids.
+.demTilesInPolygons <- function(files, tiles) {
+  for (f in files) {
+    id <- tileID(f)
+    r <- terra::rast(f)
+    e <- as.vector(terra::ext(r))
+    b <- sf::st_bbox(tiles[tiles$id == id, ])
+    cell <- max(terra::res(r))
+    inside <- length(b) == 4 &&
+      !anyNA(b) &&
+      e[["xmin"]] >= b[["xmin"]] - cell &&
+      e[["xmax"]] <= b[["xmax"]] + cell &&
+      e[["ymin"]] >= b[["ymin"]] - cell &&
+      e[["ymax"]] <= b[["ymax"]] + cell
+    if (!inside) {
+      stop(basename(f), " doesn't lie in tile ", id, "'s polygon", call. = FALSE)
+    }
+  }
+  invisible(files)
 }
 
 ## Starts every data row of an .asc file with a space, as in the DEM tiles the releases use: GDAL

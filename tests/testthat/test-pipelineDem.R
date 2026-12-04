@@ -173,3 +173,26 @@ test_that("DEM tiles need tile ids in row order", {
   tiles$id <- 2:1
   expect_error(.buildDemTiles(demInput(), box(), tiles, 0.1, withr::local_tempdir()), "row order")
 })
+
+## the file names come from terra::makeTiles()'s numbering: a DEM tile must lie in its tile's
+## polygon, or a release's tile ids would point at another area's data
+test_that("a DEM tile outside its tile's polygon stops, naming the file", {
+  skip_if_not_installed("withr")
+  d <- withr::local_tempdir()
+  r <- terra::rast(
+    nrows = 10,
+    ncols = 10,
+    xmin = 5,
+    xmax = 6,
+    ymin = 5,
+    ymax = 6,
+    crs = "EPSG:4326"
+  )
+  terra::values(r) <- 1
+  f <- file.path(d, "can_dem_1.asc")
+  terra::writeRaster(r, f)
+  expect_error(.demTilesInPolygons(f, twoTiles()), "can_dem_1[.]asc")
+  g <- file.path(d, "can_dem_2.asc")
+  terra::writeRaster(r, g)
+  expect_no_error(.demTilesInPolygons(g, twoTiles()))
+})
