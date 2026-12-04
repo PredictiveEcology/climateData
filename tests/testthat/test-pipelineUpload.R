@@ -187,6 +187,26 @@ test_that("upload_zips reuses an earlier release's identical object", {
   expect_identical(log$heads, paste0("https://h/p:b/", old))
 })
 
+## an object with the zip's MD5 that isn't public (an upload without the ACL) would otherwise be
+## "found" on every rerun and fail the same check: the same bytes go up again, public
+test_that("upload_zips uploads a found object again when it isn't public", {
+  zip <- s3Zip()
+  log <- new.env()
+  heads <- 0L
+  e <- s3Env(
+    state = data.frame(id = s3Key, md5 = md5Of(zip)),
+    head = function(url) {
+      heads <<- heads + 1L
+      if (heads == 1L) list(status = 403L, size = NA, md5 = NA, modified = NA) else okHead(zip)(url)
+    },
+    log = log
+  )
+  out <- e$upload_zips(zip, list(), s3Bucket, "r1", FALSE, NULL)
+  expect_identical(log$puts, s3Key)
+  expect_identical(heads, 2L)
+  expect_identical(out$source, "uploaded")
+})
+
 test_that("upload_zips stops when the uploaded object isn't public", {
   zip <- s3Zip()
   e <- s3Env(head = function(url) list(status = 403L, size = NA, md5 = NA, modified = NA))

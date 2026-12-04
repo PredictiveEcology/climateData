@@ -159,7 +159,7 @@ Common errors:
 
 - `ClimateNA failed or wrote incomplete output for <batch>: <folders>`: the run crashed, timed out (`run_timeout`), or left files missing. The container log is in `out_root/logs/<batch>.log`. That batch's zips are not cut.
 - `ClimateNA <version> changes <type> outputs`: see "Adding a year" below.
-- `<zip>: not public: ...`: the object was stored private (e.g. the upload lost its `public-read` setting); the index won't point at it. Check the remote and rerun.
+- `<zip>: not public: ...`: the object was stored private (e.g. the upload lost its `public-read` setting); the index won't point at it. A rerun uploads it again with `--s3-acl public-read`; if the error comes back, the remote or the bucket keeps objects private: check them.
 - `<zip>: the public object's MD5 and size ... differ from the zip's`: the upload was corrupted; with `replace_changed = TRUE` a rerun uploads the zip again.
 - `<zip>: rclone couldn't upload ...` or `couldn't list ...`: rclone's own message follows (keys, network, quota).
 - `<zip>: a released index refers to ...`: the zip changed, but a shipped index points at its object; see "Uploading".

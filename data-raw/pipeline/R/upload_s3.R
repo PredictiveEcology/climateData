@@ -190,6 +190,13 @@ pipeline_upload_zip <- function(zip, out, previous, bucket, releaseId, remote, r
 
   url <- paste0(baseUrl, "/", key)
   h <- pipeline_s3_head(url)
+  ## found with the zip's MD5 but not public (an upload without the ACL): every rerun would find
+  ## it and fail here, so the same bytes go up again, public
+  if (act$action == "found" && !identical(as.integer(h$status), 200L)) {
+    pipeline_s3_put(remote, bucket, key, zip)
+    act$action <- "upload"
+    h <- pipeline_s3_head(url)
+  }
   if (!identical(as.integer(h$status), 200L)) {
     stop("not public: an anonymous HEAD of ", url, " gave HTTP ", h$status)
   }
