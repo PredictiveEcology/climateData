@@ -105,3 +105,53 @@ test_that("tile grids compare equal only with the same ids and polygons", {
   renumbered$id <- rev(a$id)
   expect_false(.sameTileGrid(a, renumbered))
 })
+
+## DEM tiles from the GTOPO30 mosaic: resampled to the release's resolution, masked to the boundary,
+## cut by the tile polygons into can_dem_<id>.asc (CRLF). A tile with no DEM cell gets no file, as
+## tile 53 at 3 arcmin.
+demInput <- function() {
+  r <- terra::rast(
+    nrows = 40,
+    ncols = 80,
+    xmin = 0,
+    xmax = 2,
+    ymin = 0,
+    ymax = 1,
+    crs = "EPSG:4326"
+  )
+  terra::values(r) <- seq_len(terra::ncell(r))
+  r
+}
+twoTiles <- function() {
+  sq <- function(x, y) {
+    sf::st_polygon(list(rbind(c(x, y), c(x + 1, y), c(x + 1, y + 1), c(x, y + 1), c(x, y))))
+  }
+  sf::st_sf(id = 1:2, geom = sf::st_sfc(sq(0, 0), sq(5, 5), crs = 4326))
+}
+box <- function() {
+  sf::st_sf(
+    geom = sf::st_sfc(
+      sf::st_polygon(list(rbind(c(0, 0), c(2, 0), c(2, 1), c(0, 1), c(0, 0)))),
+      crs = 4326
+    )
+  )
+}
+
+test_that("DEM tiles are cut by tile id, at the release's resolution, with CRLF line ends", {
+  skip_if_not_installed("withr")
+  d <- withr::local_tempdir()
+  f <- .buildDemTiles(demInput(), box(), twoTiles(), 0.1, d)
+  expect_identical(basename(f), "can_dem_1.asc")
+  expect_no_error(.demCheck(f, 0.1))
+  r <- terra::rast(f)
+  expect_equal(c(terra::nrow(r), terra::ncol(r)), c(10, 10))
+  expect_identical(sum(!is.na(terra::values(r))), 100L)
+  expect_false(file.exists(file.path(d, "can_dem_2.asc")))
+})
+
+test_that("DEM tiles need tile ids in row order", {
+  skip_if_not_installed("withr")
+  tiles <- twoTiles()
+  tiles$id <- 2:1
+  expect_error(.buildDemTiles(demInput(), box(), tiles, 0.1, withr::local_tempdir()), "row order")
+})

@@ -75,3 +75,40 @@
   cb <- sf::st_coordinates(sf::st_geometry(b))
   identical(dim(ca), dim(cb)) && max(abs(ca[, 1:2] - cb[, 1:2])) < 1e-9
 }
+
+## DEM tiles from `dem` (SpatRaster; the GTOPO30 Canada mosaic), as data-raw/02 made them: projected
+## to lon/lat at `resolutionDeg`, cropped and masked to `boundary` (sf; holes filled), trimmed, and
+## cut by the tile polygons into `<dir>/can_dem_<id>.asc` with CRLF line ends. A tile with no DEM
+## cell gets no file. terra::makeTiles() numbers its files by row, so `tiles$id` must be the row
+## numbers (as in tiles.gpkg). Returns the files, by id.
+.buildDemTiles <- function(dem, boundary, tiles, resolutionDeg, dir) {
+  if (!identical(as.integer(tiles$id), seq_len(nrow(tiles)))) {
+    stop("tile ids must be 1..n in row order, as in tiles.gpkg", call. = FALSE)
+  }
+  geom <- lapply(sf::st_geometry(boundary), function(p) {
+    if (inherits(p, "MULTIPOLYGON")) {
+      sf::st_multipolygon(lapply(p, function(q) q[1]))
+    } else {
+      sf::st_polygon(p[1])
+    }
+  })
+  land <- terra::vect(sf::st_sfc(geom, crs = sf::st_crs(boundary)))
+  dem <- terra::project(dem, "epsg:4326", res = resolutionDeg) |>
+    terra::crop(land) |>
+    terra::mask(land) |>
+    terra::trim()
+  dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+  f <- terra::makeTiles(
+    dem,
+    terra::vect(tiles),
+    filename = file.path(dir, "can_dem_.asc"),
+    na.rm = TRUE,
+    overwrite = TRUE
+  )
+  f <- f[order(tileID(f))]
+  for (x in f) {
+    rewrite_asc(x)
+    .demCheck(x, resolutionDeg)
+  }
+  f
+}
