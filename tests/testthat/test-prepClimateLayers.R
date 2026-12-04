@@ -1,8 +1,7 @@
 test_that("prepClimateLayers works for multiple variable types", {
   skip_on_cran()
-  skip_on_ci() ## needs to authorize googledrive package for downloads
+  skip_on_ci() ## large downloads
   skip_if_not_installed("archive")
-  skip_if_not_installed("googledrive")
   skip_if_not_installed("withr")
 
   dPath <- withr::local_tempdir("test_prepClimateLayers_")
@@ -179,9 +178,8 @@ test_that("prepClimateLayers works for multiple variable types", {
 
 test_that("prepClimateLayers properly handles unordered tileIDs", {
   skip_on_cran()
-  skip_on_ci() ## needs to authorize googledrive package for downloads
+  skip_on_ci() ## large downloads
   skip_if_not_installed("archive")
-  skip_if_not_installed("googledrive")
   skip_if_not_installed("withr")
 
   dPath <- withr::local_tempdir("test_prepClimateLayers_")

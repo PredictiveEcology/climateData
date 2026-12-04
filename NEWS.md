@@ -6,6 +6,8 @@
   download is checked against the MD5 in the tile index, and downloaded once more if it doesn't
   match. climateData 2.2.3 and earlier download from Google Drive, which will stop serving the
   archives.
+- `makeClimateDEM()` downloads its GTOPO30 elevation data from the same bucket, checked against
+  its MD5. climateData no longer depends on googledrive.
 - `getClimateURLs()` returns, for each tile, a data frame of archive URLs and MD5s instead of
   Google Drive IDs.
 - The tile index names each archive by its object key in the bucket (`key`, replacing `gid`); the

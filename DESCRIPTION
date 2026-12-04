@@ -26,7 +26,6 @@ Imports:
     fs,
     future.apply,
     glue,
-    googledrive,
     hms,
     httr2,
     methods,

@@ -125,7 +125,6 @@ discovery. `available()` exposes the allowed years, periods, GCMs, and SSPs.
   masking and caching are delegated here; the archive downloads are not.
 - `SpaDES.tools` comes from the `development` branch (see `Remotes:` in DESCRIPTION); the
   r-universe build picks this up automatically, but plain `install.packages()` will not.
-- `httr2` downloads the archives (`.downloadArchive()`). `googledrive` is an Import only because
-  `makeClimateDEM()` downloads its DEM from Google Drive through `prepInputs()`, and reproducible
-  has it only in Suggests; `R/imports.R` imports `googledrive::as_id` so that R CMD check accepts
-  it in Imports.
+- `httr2` downloads the archives and `makeClimateDEM()`'s GTOPO30 DEM
+  (`climateData/dem/gtopo30Canada.zip` in the bucket) through `.downloadArchive()`. Nothing in
+  the package uses Google Drive.

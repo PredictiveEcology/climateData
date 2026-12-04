@@ -21,7 +21,6 @@
 #'
 #' @author Ian Eddy
 #' @export
-#' @importFrom reproducible prepInputs
 #' @importFrom terra buffer compareGeom crop mask project resample same.crs trim vect writeRaster
 #' @rdname makeClimateDEM
 makeClimateDEM <- function(
@@ -36,11 +35,7 @@ makeClimateDEM <- function(
     studyArea <- vect(studyArea)
   }
 
-  gtopo30N <- prepInputs(
-    url = "https://drive.google.com/file/d/14puAtns8oTZDtvWzpQ6_FgK4MbozGZFK/",
-    destinationPath = DEMdestinationPath,
-    overwrite = TRUE
-  )
+  gtopo30N <- .gtopo30Canada(DEMdestinationPath)
 
   if (arcSecRes[1] != arcSecRes[2]) {
     stop(".asc format requires x and y dimensions to be equal. Please adjust arcSecRes.")
@@ -67,4 +62,17 @@ makeClimateDEM <- function(
   rewrite_asc(outputFilename)
 
   return(gtopo30N)
+}
+
+## USGS GTOPO30 (30 arc-second elevation) mosaicked over Canada: one GeoTIFF in a zip, kept in the
+## bucket beside the climate archives. Downloaded to `destinationPath` (checked against `md5`) and
+## unzipped there.
+.gtopo30Canada <- function(
+  destinationPath,
+  url = paste0(.indexBaseUrl(), "/climateData/dem/gtopo30Canada.zip"),
+  md5 = "8adc54c83fcca0301a9a2f716237d077"
+) {
+  zip <- .fetchArchive(url, md5, destinationPath)
+  utils::unzip(zip, "gtopo30Canada.tif", exdir = destinationPath)
+  terra::rast(file.path(destinationPath, "gtopo30Canada.tif"))
 }

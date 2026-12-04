@@ -58,7 +58,6 @@ importFrom(dplyr,
 )
 importFrom(fs,dir_ls)
 importFrom(future.apply,future_lapply)
-importFrom(googledrive,as_id)
 importFrom(parallel,
   parLapply,
   stopCluster
@@ -69,8 +68,7 @@ importFrom(reproducible,
   .robustDigest,
   Cache,
   checkPath,
-  postProcessTo,
-  prepInputs
+  postProcessTo
 )
 importFrom(sf,
   gdal_utils,
