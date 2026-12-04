@@ -33,7 +33,7 @@ run_timeout <- local$run_timeout %||% 3600 # seconds per ClimateNA run
 ## uploaded again: the shipped ClimateNA_tiles_<dem_resolution>.sqlite, or the single index of
 ## climateData 2.3.0 (relative, so it is the same path in any checkout)
 previous_index_path <- local$previous_index %||%
-  local({
+  base::local({
     f <- sprintf("inst/extdata/ClimateNA_tiles_%s.sqlite", cfg[["dem_resolution"]])
     if (file.exists(f)) f else "inst/extdata/ClimateNA_tiles.sqlite"
   })
