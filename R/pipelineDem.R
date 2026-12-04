@@ -76,11 +76,11 @@
   identical(dim(ca), dim(cb)) && max(abs(ca[, 1:2] - cb[, 1:2])) < 1e-9
 }
 
-## DEM tiles from `dem` (SpatRaster; the GTOPO30 Canada mosaic), as data-raw/02 made them: projected
-## to lon/lat at `resolutionDeg`, cropped and masked to `boundary` (sf; holes filled), trimmed, and
-## cut by the tile polygons into `<dir>/can_dem_<id>.asc` with CRLF line ends. A tile with no DEM
-## cell gets no file. terra::makeTiles() numbers its files by row, so `tiles$id` must be the row
-## numbers (as in tiles.gpkg). Returns the files, by id.
+## DEM tiles from `dem` (SpatRaster; the GTOPO30 Canada mosaic), as data-raw/02 (removed in 2.3.0)
+## made them: projected to lon/lat at `resolutionDeg`, cropped and masked to `boundary` (sf; holes
+## filled), trimmed, and cut by the tile polygons into `<dir>/can_dem_<id>.asc` with CRLF line
+## ends. A tile with no DEM cell gets no file. terra::makeTiles() numbers its files by row, so
+## `tiles$id` must be the row numbers (as in tiles.gpkg). Returns the files, by id.
 .buildDemTiles <- function(dem, boundary, tiles, resolutionDeg, dir) {
   if (!identical(as.integer(tiles$id), seq_len(nrow(tiles)))) {
     stop("tile ids must be 1..n in row order, as in tiles.gpkg", call. = FALSE)

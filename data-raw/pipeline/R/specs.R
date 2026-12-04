@@ -19,8 +19,8 @@ pipeline_tiles <- function(demDir, subset = NULL) {
 }
 
 ## Canada, whose cells keep ClimateNA's values where the DEM has none: GADM 4.1, level 0, at its
-## highest resolution, as data-raw/02-ClimateNA_tiles.R uses for the tiles. Downloaded once into
-## <out_root>/boundary/; returns the file.
+## highest resolution, as the tile grid and the DEM tiles use (R/pipelineDem.R). Downloaded once
+## into <out_root>/boundary/; returns the file.
 pipeline_canada <- function(outRoot) {
   dir <- file.path(outRoot, "boundary")
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)

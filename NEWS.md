@@ -12,6 +12,12 @@
   Google Drive IDs.
 - The tile index names each archive by its object key in the bucket (`key`, replacing `gid`); the
   bucket's URL is in the `release` table (`base_url`) and each archive's MD5 in `archives`.
+- `rewrite_asc()` writes Windows (CRLF) line endings on every platform. On Linux and macOS it
+  wrote LF, which ClimateNA rejects.
+- `ClimateNA_path()` and `checksums_sql()` are removed: only the old Windows build scripts used
+  them. Those scripts (`data-raw/01` to `06`) are replaced by the data pipeline
+  (`data-raw/pipeline/`), which now also builds a new release's DEM tiles and reports settings
+  that differ from `available()`.
 
 - Land cells where ClimateNA writes no values now hold ClimateNA's own values for the nearest land
   cell it covers within 50 km, computed at the empty cell's elevation (in the 3 arcmin release, a

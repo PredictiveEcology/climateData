@@ -50,41 +50,6 @@ tileID <- function(file) {
   basename(file) |> sub("^can_dem_", "", x = _) |> sub("[.]asc$", "", x = _) |> as.integer()
 }
 
-#' Construct target output paths for ClimateNA data
-#'
-#' @param dataPath character. path to ClimateNA data directory.
-#'
-#' @template ClimateNA_tile
-#'
-#' @template ClimateNA_type
-#'
-#' @template ClimateNA_msy
-#'
-#' @template ClimateNA_gcmssp
-#'
-#' @return character string representing the path to the target output directory
-#'
-#' @export
-ClimateNA_path <- function(dataPath, tile = NULL, type = NULL, msy = NULL, gcm = NULL, ssp = NULL) {
-  stopifnot(type %in% .allowedClimateTypes)
-
-  MSY <- switch(msy, MSY = "all", M = "monthly", S = "seasonal", Y = "yearly")
-  switch(
-    type,
-    historical = file.path(dataPath, "historical", MSY, tile),
-    historical_normals = file.path(dataPath, "historical", "normals", MSY, tile),
-    future = file.path(dataPath, "future", paste0(gcm, "_ssp", ssp), MSY, tile),
-    future_normals = file.path(dataPath, "future", paste0(gcm, "_ssp", ssp), "normals", MSY, tile)
-  ) |>
-    normalizePath(mustWork = FALSE) |>
-    (function(x) {
-      if (!dir.exists(x)) {
-        dir.create(x, recursive = TRUE)
-      }
-      x
-    })()
-}
-
 #' SQLite `file:` URI that opens `dbfile` immutably
 #'
 #' POSIX paths give `file:///home/...`; Windows paths give `file:///C:/...` (backslashes become `/`, the
@@ -243,62 +208,6 @@ ClimateNA_sql <- function(dbfile, type, readonly = FALSE) {
   return(list(db = db, df = df))
 }
 
-#' @export
-#' @rdname ClimateNA_sql
-checksums_sql <- function(dbfile, type) {
-  db <- sqlite_connect_db(dbfile)
-
-  df_template <- switch(
-    type,
-    historical_normals = c(
-      id = "INTEGER PRIMARY KEY AUTOINCREMENT UNIQUE",
-      msy = "CHARACTER", ## one of: 'M', 'S', 'Y', 'MSY'
-      period = "CHARACTER", ## climate period
-      tileid = "INTEGER", ## tile ID
-      filename = "CHARACTER", ## file name
-      filehash = "CHARACTER" ## file hash (checksum)
-    ),
-    future_normals = c(
-      id = "INTEGER PRIMARY KEY AUTOINCREMENT UNIQUE",
-      gcm = "CHARACTER", ## climate scenario GCM
-      ssp = "CHARACTER", ## climate scenario SSP
-      msy = "CHARACTER", ## one of: 'M', 'S', 'Y', 'MSY'
-      period = "CHARACTER", ## climate period
-      tileid = "INTEGER", ## tile ID
-      filename = "CHARACTER", ## file name
-      filehash = "CHARACTER" ## file hash (checksum)
-    ),
-    historical = c(
-      id = "INTEGER PRIMARY KEY AUTOINCREMENT UNIQUE",
-      msy = "CHARACTER", ## one of: 'M', 'S', 'Y', 'MSY'
-      year = "INTEGER", ## climate year
-      tileid = "INTEGER", ## tile ID
-      filename = "CHARACTER", ## file name
-      filehash = "CHARACTER" ## file hash (checksum)
-    ),
-    future = c(
-      id = "INTEGER PRIMARY KEY AUTOINCREMENT UNIQUE",
-      gcm = "CHARACTER", ## climate scenario GCM
-      ssp = "CHARACTER", ## climate scenario SSP
-      msy = "CHARACTER", ## one of: 'M', 'S', 'Y', 'MSY'
-      year = "INTEGER", ## climate year
-      tileid = "INTEGER", ## tile ID
-      filename = "CHARACTER", ## file name
-      filehash = "CHARACTER" ## file hash (checksum)
-    )
-  )
-
-  tbl <- paste0("checksums_", type)
-
-  if (!DBI::dbExistsTable(db, tbl)) {
-    DBI::dbCreateTable(db, tbl, df_template)
-  }
-
-  df <- dplyr::tbl(db, tbl)
-
-  return(list(db = db, df = df))
-}
-
 ## The data release behind an index: one row, written by the pipeline (data-raw/pipeline/) and
 ## read by climateDataRelease(). Written with explicit SQL types.
 .releaseCreate <- function(db) {
@@ -400,12 +309,12 @@ checksums_sql <- function(dbfile, type) {
     db,
     "CREATE TABLE IF NOT EXISTS archives (
       key      TEXT PRIMARY KEY,  -- object key in the bucket (see release.base_url)
-      type     TEXT NOT NULL,     -- historical | historical_normals | future
-      zipfile  TEXT NOT NULL,     -- path relative to the ClimateNA data root
+      type     TEXT NOT NULL,     -- historical | historical_normals | future | future_normals
+      zipfile  TEXT NOT NULL,     -- path below the release, e.g. historical/MSY/39_MSY_2020.zip
       md5      TEXT NOT NULL,     -- MD5 of the zip (the object's ETag)
       n_files  INTEGER NOT NULL,  -- members in the zip (directory entries excluded)
       size     REAL NOT NULL,     -- bytes
-      verified REAL               -- epoch seconds when it last passed the check; NULL if never
+      verified REAL               -- upload time (epoch s), MD5 and size checked; NULL in a dry run
     )"
   )
   invisible(db)

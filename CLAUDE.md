@@ -9,9 +9,10 @@ North America. The package itself does not bundle raster data; instead, `inst/ex
 a SQLite lookup database and a GeoPackage of tile polygons, and raw raster archives are pulled on
 demand over HTTPS from a public bucket on Arbutus (S3-compatible object storage). The
 `data-raw/pipeline/` targets pipeline (run by the maintainer on Linux compute nodes, ClimateNA in
-Docker) regenerates those archives and the SQLite index; `data-raw/02-ClimateNA_tiles.R` made the
-tile polygons and DEM tiles. `data-raw/` is excluded from the built package via `.Rbuildignore`
-and should not be treated as user-facing code.
+Docker) regenerates those archives and the SQLite index, and builds a new release's DEM tiles
+(`R/pipelineDem.R`, `data-raw/pipeline/R/dem.R`; the tile polygons in `tiles.gpkg` never change).
+`data-raw/` is excluded from the built package via `.Rbuildignore` and should not be treated as
+user-facing code.
 
 ## Common commands
 
@@ -101,12 +102,11 @@ read-only, and writing connections switch a file to WAL only when they create it
 index is left in rollback-journal mode (`build_index()` in `data-raw/pipeline/R/index.R`), so
 read-only lookups work from a library folder the user cannot write to.
 
-Indexes from before climateData 2.3.0 may hold `checksums_<type>` tables (`checksums_sql()`),
-written by the Windows-era scripts; the pipeline's index has none. Don't assume they exist when
-querying.
+Indexes from before climateData 2.3.0 may hold `checksums_<type>` tables, written by the
+Windows-era build scripts (removed in 2.3.0); the pipeline's index has none. Don't assume they
+exist when querying.
 
-**The declared schemas in `ClimateNA_sql()` / `checksums_sql()` are not authoritative for
-older indexes.** The pipeline creates each tile table with `ClimateNA_sql()` (`dbCreateTable()`
+**The declared schemas in `ClimateNA_sql()` are not authoritative for older indexes.** The pipeline creates each tile table with `ClimateNA_sql()` (`dbCreateTable()`
 emits e.g. `year CHARACTER` / `created DATETIME`) and fills it with `DBI::dbAppendTable()`, so
 its declared types are the templates'. Indexes from before 2.3.0 were filled with
 `dplyr::rows_append(copy = TRUE, in_place = TRUE)`, which maps R column types to its own SQLite

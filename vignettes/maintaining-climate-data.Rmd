@@ -39,7 +39,7 @@ targets records what has been built, so a rerun does only what is missing, faile
 - R with targets, tarchetypes, crew, yaml, devtools, httr2, jsonlite, digest, DBI, RSQLite and [buckethost](https://github.com/PredictiveEcology/buckethost) (from GitHub), and a checkout of this package. Run the pipeline from the package root: every R process loads the package from there with `devtools::load_all()`.
 - The `zip` program, which writes the archives so that a rebuilt zip of unchanged outputs is byte-identical (and so keeps matching the previous release's object).
 - ClimateNA, unpacked onto a shared directory (see below).
-- The DEM tiles, `can_dem_<tile>.asc`, with Windows line endings (`makeClimateDEM()`, `rewrite_asc()`).
+- For a release that already has DEM tiles (the 3 and 1 arcmin releases), their folder. A new release can leave it out: the pipeline then builds them (see "Tiles and DEM tiles" below).
 - For real uploads: [rclone](https://rclone.org/) on the main node, with a remote for the bucket (see "Access to the bucket" below).
 
 ## The ClimateNA image
@@ -79,6 +79,20 @@ ClimateNA also leaves some land cells (cells with a DEM elevation) empty: its fu
 
 `out_root` in `_local.R` holds everything a release writes: raw ClimateNA outputs (`raw/`, one zip and one stamp per tile and year or period), the published zips (`zips/`), the targets store (`_targets/`), logs, the index and the report. **Keep the same `out_root` from one release to the next**: the next release then reuses the raw outputs and zips that haven't changed, and their objects in the bucket.
 
+## Tiles and DEM tiles
+
+ClimateNA runs one tile at a time, on that tile's DEM file. The tiles are the 86 polygons in `inst/extdata/tiles.gpkg`: a 10 by 10 grid over the bounding box of Canada (GADM 4.1, level 0, holes filled), keeping the cells that intersect Canada, numbered in grid order. Tile ids are in every archive's name and index row, so the grid never changes.
+
+A release whose `_local.R` names no `dem_dir` builds its own DEM tiles in `<out_root>/dem/`:
+
+1. `tile_grid` applies the rule above to the boundary and stops unless the result equals the shipped `tiles.gpkg`.
+2. `gtopo30` downloads the GTOPO30 elevation mosaic of Canada (USGS, 30 arc-seconds) from the bucket (`climateData/dem/gtopo30Canada.zip`), checked against its MD5.
+3. `dem_built` projects it to lon/lat (ClimateNA needs lon/lat) at the release's `dem_resolution`, crops and masks it to Canada (holes filled), and cuts it by the tile polygons into `can_dem_<tile>.asc`. A tile with no DEM cell gets no file, and so no archives (tile 53 at 3 arcmin).
+
+Before any batch runs, every release's DEM files are checked: Windows (CRLF) line endings, which ClimateNA needs (`rewrite_asc()` writes them on any platform), square cells at `dem_resolution`, and a lon/lat extent.
+
+The 3 and 1 arcmin releases keep their own DEM folders (`dem_dir`). Each stored ClimateNA period records its DEM file's hash, so changing a single byte of a DEM tile reruns every period of that tile, and a rebuilt tile never matches a used one byte for byte. Rebuilt with the steps above, the 3 arcmin tiles have the same grid for all 81 tiles and the same elevations in 77; tiles 7, 8, 9 and 68 differ in which cells have no elevation.
+
 ## Where it runs
 
 `workers` in `_local.R` sets how many ClimateNA runs go at once on the main node. Each run is a single-threaded container limited to 1 CPU and 1 GB. The pipeline uses at most half of each node's cores: on the main node, `workers` is lowered (with a message) to half the cores less the upload workers and the main process.
@@ -97,6 +111,8 @@ projdir = "/path/to/climateData" # the package checkout, at the same path on eve
 The older `controller` setting is no longer read: the pipeline stops and asks for `workers`.
 
 With several nodes, the package checkout, ClimateNA, the DEM tiles and `out_root` must be at the same paths on every node (a shared filesystem), and every node needs Docker and the image.
+
+The pipeline writes its SQLite databases (the index, and the previous release's lookup) in `out_root`. SQLite can fail on some network filesystems, as the old build scripts noted; it has worked on the shared filesystem used so far. If a build fails there with "database is locked" or "disk I/O error", give `out_root` a local disk.
 
 Uploads always run on the main node, where the rclone remote is set up: in parallel on a separate set of local workers (`upload_workers`, 8 by default). The index is built in the main process.
 
@@ -128,7 +144,9 @@ ClimateNA takes about 45 seconds per tile and year at 3 arcmin, so a decade batc
 When a run ends, read `report.csv` in `out_root`. It is empty when everything was built and uploaded. Otherwise it lists:
 
 - every error and warning that targets recorded, with the target that raised it;
-- every zip that is missing from the release, because its batch, zip or upload failed.
+- every zip that is missing from the release, because its batch, zip or upload failed;
+- `settings`: years, periods, GCMs or SSPs in `release.yml` that differ from `available()`, the package's list of what users can request (update one or the other, or users will ask for data the release doesn't have);
+- `note`: files in a zip that are under half the size of the same variable in its other folders (a truncated write), or that the zip should not hold. The zip is complete and was published; check the file.
 
 The same errors are in the targets metadata:
 
