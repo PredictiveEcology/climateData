@@ -92,7 +92,9 @@ extractTimes <- function(climateVarsList, type) {
 #' the subfolder of `dstdir` of the same name. A new release's archives keep the earlier names,
 #' and the 1 and 3 arcmin releases' files have the same names, so they would otherwise not
 #' replace files already there. Folders from earlier releases are not used again and can be
-#' deleted. `options(climateData.resolution)` chooses the release (see [ClimateNA_tiles_sqlite()]).
+#' deleted. `options(climateData.resolution)` chooses the release (see [ClimateNA_tiles_sqlite()]);
+#' set it in the R process that calls `prepClimateLayers()`, as a new process (e.g. a targets
+#' worker) starts with the default, 1 arcmin.
 #'
 #' @template climVarsList
 #'

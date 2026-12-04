@@ -51,7 +51,9 @@ options(climateData.resolution = "3arcmin")
 climateDataRelease()$release_id # "cna-v7.70-3arcmin"
 ```
 
-Downloads and results go into subfolders of `srcdir` and `dstdir` named for the release, so the two never mix.
+Downloads and results go into subfolders of `srcdir` and `dstdir` named for the release, so the two never mix. The 1 arcmin archives are about 6 times larger than the 3 arcmin ones (958 GiB against 150 GiB for the whole release), so check your disk space and quota before downloading many tiles or years.
+
+The option must be set in every R process that calls climateData. A new R process, such as a parallel worker, a `callr` process or a targets worker, starts with the default (1 arcmin) unless the option is set there too, for example in a project `.Rprofile`. `climateDataRelease()$release_id`, and the name of the output folder, show which release was used.
 
 ## Naming climate variables
 

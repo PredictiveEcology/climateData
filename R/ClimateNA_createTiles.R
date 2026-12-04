@@ -5,7 +5,9 @@
 #' - `ClimateNA_tiles_gpkg()`: path to a GeoPackage file defining the tile locations and extents.
 #'
 #' @param resolution character. The resolution of the data release: `"1arcmin"` or `"3arcmin"`.
-#'   Defaults to `options(climateData.resolution)`, which is `"1arcmin"` unless set.
+#'   Defaults to `options(climateData.resolution)`, which is `"1arcmin"` unless set. Set the
+#'   option in every R process that uses climateData: a new process (e.g. a parallel or targets
+#'   worker) starts with the default.
 #'
 #' @return character. file path.
 #'

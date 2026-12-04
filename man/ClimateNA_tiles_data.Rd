@@ -13,7 +13,9 @@ ClimateNA_tiles_gpkg()
 }
 \arguments{
 \item{resolution}{character. The resolution of the data release: \code{"1arcmin"} or \code{"3arcmin"}.
-Defaults to \code{options(climateData.resolution)}, which is \code{"1arcmin"} unless set.}
+Defaults to \code{options(climateData.resolution)}, which is \code{"1arcmin"} unless set. Set the
+option in every R process that uses climateData: a new process (e.g. a parallel or targets
+worker) starts with the default.}
 }
 \value{
 character. file path.
