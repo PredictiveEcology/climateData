@@ -15,6 +15,7 @@ reportEnv <- function() {
 
 test_that("release settings that differ from available() become settings rows", {
   e <- reportEnv()
+  skip_if_not_installed("yaml")
   cfg <- yaml::read_yaml(test_path("..", "..", "data-raw", "pipeline", "release.yml"))
   expect_identical(nrow(e$pipeline_settings_vs_available(cfg)), 0L)
 
