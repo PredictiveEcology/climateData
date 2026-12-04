@@ -29,9 +29,14 @@ dry_run <- local$dry_run
 ## refers to); otherwise that stops
 replace_changed <- isTRUE(local$replace_changed)
 run_timeout <- local$run_timeout %||% 3600 # seconds per ClimateNA run
-## the previous release's index, whose identical zips are reused rather than uploaded again
-## (relative, so it is the same path in any checkout)
-previous_index_path <- local$previous_index %||% "inst/extdata/ClimateNA_tiles.sqlite"
+## the previous release's index at this resolution, whose identical zips are reused rather than
+## uploaded again: the shipped ClimateNA_tiles_<dem_resolution>.sqlite, or the single index of
+## climateData 2.3.0 (relative, so it is the same path in any checkout)
+previous_index_path <- local$previous_index %||%
+  {
+    f <- sprintf("inst/extdata/ClimateNA_tiles_%s.sqlite", cfg[["dem_resolution"]])
+    if (file.exists(f)) f else "inst/extdata/ClimateNA_tiles.sqlite"
+  }
 ## node-local directory for ClimateNA's output before it is copied to out_root (an environment
 ## variable, so it is no target's dependency; local crew workers inherit it)
 if (!is.null(local$work_dir)) {
