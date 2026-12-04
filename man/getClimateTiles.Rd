@@ -12,7 +12,10 @@ getClimateTiles(tile, climateURLs, climatePath, needVars = NULL)
 \item{climateURLs}{list of data frames of tile archives (\code{url} and \code{md5}, as returned by
 \code{\link[=getClimateURLs]{getClimateURLs()}}), named by tile id.}
 
-\item{climatePath}{character string specifying the directory path to put climate data.}
+\item{climatePath}{character string specifying the directory path to put climate data. Use a
+folder per data release, as \code{prepClimateLayers()} does: the two resolutions' archives and
+files have the same names, and an extraction is cached by the archive's MD5, the variables
+and this folder, so a folder shared by both can be left holding the other release's files.}
 
 \item{needVars}{A character vector of the climate variables to extract from the zip files,
 with a prefix of either \code{historical_} or \code{future_}.

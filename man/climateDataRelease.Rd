@@ -2,20 +2,21 @@
 % Please edit documentation in R/dataRelease.R
 \name{climateDataRelease}
 \alias{climateDataRelease}
-\title{Identify the climate data release behind the installed package}
+\title{Identify the climate data release in use}
 \usage{
 climateDataRelease()
 }
 \value{
-a list with \code{release_id} (e.g. \code{"cna-v7.70-3arcmin"}), \code{climatena_version} (the
-ClimateNA release that produced the data) and \code{dem_resolution} (e.g. \code{"3arcmin"}). Indexes
+a list with \code{release_id} (e.g. \code{"cna-v7.70-1arcmin"}), \code{climatena_version} (the
+ClimateNA release that produced the data) and \code{dem_resolution} (e.g. \code{"1arcmin"}). Indexes
 made before releases were recorded give \code{release_id = "pre-3.0.0"}.
 }
 \description{
-Each climateData release ships a tile index pointing at one release of the ClimateNA
-archives in the Arbutus bucket. Use this to tell releases apart, e.g. in the cache key of
-code that caches \code{prepClimateLayers()} results, so a new data release isn't served from an
-old cache.
+climateData ships one tile index per data release of the ClimateNA archives in the Arbutus
+bucket, one per resolution; \code{options(climateData.resolution)} chooses which is used (see
+\code{\link[=ClimateNA_tiles_sqlite]{ClimateNA_tiles_sqlite()}}). Use this to tell releases apart, e.g. in the cache key of code
+that caches \code{prepClimateLayers()} results, so a new data release, or the other resolution,
+isn't served from an old cache.
 }
 \examples{
 climateDataRelease()$release_id

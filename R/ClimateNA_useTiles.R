@@ -17,7 +17,10 @@ whereAmI <- function(studyArea) {
     (function(x) x$id)()
 }
 
-#' Extract a table from the ClimateNA sqlite databose
+#' Extract a table from the ClimateNA sqlite database
+#'
+#' Reads the tile index of the data release that `options(climateData.resolution)` selects (see
+#' [ClimateNA_tiles_sqlite()]).
 #'
 #' @template ClimateNA_type
 #' @template ClimateNA_tile
@@ -111,6 +114,9 @@ getNormalsPeriods <- function(type = NULL, tile = NULL, msy = "Y", gcm = NULL, s
 
 #' Look up the URLs for a set of climate tiles
 #'
+#' Reads the tile index of the data release that `options(climateData.resolution)` selects (see
+#' [ClimateNA_tiles_sqlite()]).
+#'
 #' @template ClimateNA_type
 #' @template ClimateNA_tile
 #' @template ClimateNA_years
@@ -166,7 +172,10 @@ getClimateURLs <- function(
 #' @param climateURLs list of data frames of tile archives (`url` and `md5`, as returned by
 #'   [getClimateURLs()]), named by tile id.
 #'
-#' @param climatePath character string specifying the directory path to put climate data.
+#' @param climatePath character string specifying the directory path to put climate data. Use a
+#'   folder per data release, as `prepClimateLayers()` does: the two resolutions' archives and
+#'   files have the same names, and an extraction is cached by the archive's MD5, the variables
+#'   and this folder, so a folder shared by both can be left holding the other release's files.
 #'
 #' @param needVars A character vector of the climate variables to extract from the zip files,
 #'   with a prefix of either `historical_` or `future_`.
