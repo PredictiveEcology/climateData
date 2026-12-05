@@ -1,4 +1,4 @@
-# climateData 2.3.0
+# climateData (development version)
 
 - **The default data are now the 1 arcmin release** (`cna-v7.70-1arcmin`; cells about 1.85 km
   north to south), built from the same years and scenarios as the 3 arcmin release.
@@ -14,6 +14,8 @@
   (e.g. `<dstdir>/cna-v7.70-1arcmin/`), as it does for downloads in `srcdir`, so the two
   resolutions' results never mix. Rasters written to `dstdir` itself by earlier versions are not
   used again.
+
+# climateData 2.3.0
 
 - The climate archives now download over HTTPS from a public bucket on Arbutus, the Digital
   Research Alliance of Canada's object storage. No Google account or `googledrive::drive_auth()`
