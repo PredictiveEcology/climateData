@@ -73,3 +73,20 @@ test_that("pipeline_tile_masks names each tile's mask and land cells by its DEM 
   expect_identical(m[["2"]]$land, c(2L, 3L))
   expect_identical(m[["2"]]$cells, 4L)
 })
+
+## the two releases are built from the same years, scenarios and ClimateNA version; only the DEM
+## tiles' resolution differs
+test_that("the committed 1 arcmin settings differ from the 3 arcmin ones only in release and resolution", {
+  skip_if_not_installed("yaml")
+  d <- test_path("..", "..", "data-raw", "pipeline")
+  skip_if_not(dir.exists(d), "data-raw/pipeline not available")
+  a <- yaml::read_yaml(file.path(d, "release.yml"))
+  b <- yaml::read_yaml(file.path(d, "release-1arcmin.yml"))
+  ## the same release id but for its resolution, whatever the ClimateNA version
+  expect_identical(a$dem_resolution, "3arcmin")
+  expect_identical(b$dem_resolution, "1arcmin")
+  expect_match(a$release_id, "-3arcmin$")
+  expect_identical(b$release_id, sub("-3arcmin$", "-1arcmin", a$release_id))
+  same <- setdiff(union(names(a), names(b)), c("release_id", "dem_resolution"))
+  expect_identical(b[same], a[same])
+})

@@ -29,9 +29,11 @@ dry_run <- local$dry_run
 ## refers to); otherwise that stops
 replace_changed <- isTRUE(local$replace_changed)
 run_timeout <- local$run_timeout %||% 3600 # seconds per ClimateNA run
-## the previous release's index, whose identical zips are reused rather than uploaded again
-## (relative, so it is the same path in any checkout)
-previous_index_path <- local$previous_index %||% "inst/extdata/ClimateNA_tiles.sqlite"
+## the previous release's index at this resolution, whose identical zips are reused rather than
+## uploaded again: the shipped ClimateNA_tiles_<dem_resolution>.sqlite (relative, so it is the
+## same path in any checkout)
+previous_index_path <- local$previous_index %||%
+  sprintf("inst/extdata/ClimateNA_tiles_%s.sqlite", cfg[["dem_resolution"]])
 ## node-local directory for ClimateNA's output before it is copied to out_root (an environment
 ## variable, so it is no target's dependency; local crew workers inherit it)
 if (!is.null(local$work_dir)) {
@@ -88,6 +90,11 @@ tar_source("data-raw/pipeline/R")
 
 ## paths reach zip, docker and rclone through the shell unquoted (paths.R)
 pipeline_check_paths(local)
+
+## each resolution has its own out_root (out_root.R); checked and stamped by tar_make() only
+if (identical(targets::tar_call(), "tar_make")) {
+  pipeline_check_out_root(out_root_path, cfg[["dem_resolution"]])
+}
 
 ## one set of targets per archive type
 mapped <- tar_map(
