@@ -9,7 +9,8 @@ getClimateTiles(tile, climateURLs, climatePath, needVars = NULL)
 \arguments{
 \item{tile}{integer. tile id (e.g., the output of \code{tileID()}).}
 
-\item{climateURLs}{list of lists of tile URLs, with outer list names corresponding to tile ids.}
+\item{climateURLs}{list of data frames of tile archives (\code{url} and \code{md5}, as returned by
+\code{\link[=getClimateURLs]{getClimateURLs()}}), named by tile id.}
 
 \item{climatePath}{character string specifying the directory path to put climate data.}
 
@@ -19,7 +20,9 @@ e.g., \code{c("historical_CMD_sm", "future_CMD_sp")}.
 If \code{NULL}, the default, then all files will be extracted.}
 }
 \value{
-(invisibly) a list of length \code{tileIDs} containing the result of \code{preProcess()} calls
+(invisibly) a list with one element per tile, of no use: \code{getClimateTiles()} is called
+for its side effect, the tile's archives downloaded to and extracted in
+\verb{<climatePath>/<tile>}.
 }
 \description{
 Download and extract multiple archives per tile (by decade)

@@ -19,8 +19,8 @@ pipeline_tiles <- function(demDir, subset = NULL) {
 }
 
 ## Canada, whose cells keep ClimateNA's values where the DEM has none: GADM 4.1, level 0, at its
-## highest resolution, as data-raw/02-ClimateNA_tiles.R uses for the tiles. Downloaded once into
-## <out_root>/boundary/; returns the file.
+## highest resolution, as the tile grid and the DEM tiles use (R/pipelineDem.R). Downloaded once
+## into <out_root>/boundary/; returns the file.
 pipeline_canada <- function(outRoot) {
   dir <- file.path(outRoot, "boundary")
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
@@ -32,13 +32,19 @@ pipeline_canada <- function(outRoot) {
   f
 }
 
-## Each tile's DEM file, named by tile; stops naming tiles without one. As a `format = "file"`
-## target, it makes the targets built from the DEMs depend on the files' contents.
-pipeline_dem_files <- function(demDir, tiles) {
+## Each tile's DEM file, named by tile; stops naming tiles without one, or a file ClimateNA can't
+## use at the release's `demResolution` (.demCheck(): CRLF, square cells of that size, lon/lat).
+## As a `format = "file"` target, it makes the targets built from the DEMs depend on the files'
+## contents.
+pipeline_dem_files <- function(demDir, tiles, demResolution) {
   f <- stats::setNames(pipeline_dem_file(demDir, tiles), as.character(tiles))
   missing <- names(f)[!file.exists(f)]
   if (length(missing) > 0) {
     stop("no DEM tile in ", demDir, " for tile(s) ", paste(missing, collapse = ", "))
+  }
+  res <- .demResolutionDeg(demResolution)
+  for (x in f) {
+    .demCheck(x, res)
   }
   f
 }

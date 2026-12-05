@@ -43,7 +43,6 @@ reference:
   - title: Maintainer tools
     desc: For building the climate archives and the tile index.
     contents:
-      - ClimateNA_path
       - ClimateNA_sql
       - makeClimateDEM
       - rewrite_asc

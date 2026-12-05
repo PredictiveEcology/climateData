@@ -26,7 +26,7 @@ latestHistoricalYear <- function(tile = NULL, msy = "MSY") {
   if (!is.null(tile)) {
     climate_df <- climate_df[climate_df$tileid %in% tile, ]
   }
-  climate_df <- climate_df[!is.na(climate_df$gid), ]
+  climate_df <- climate_df[!is.na(climate_df$key), ]
 
   tilesPerYear <- tapply(climate_df$tileid, climate_df$year, function(x) length(unique(x)))
   years <- as.integer(names(tilesPerYear))

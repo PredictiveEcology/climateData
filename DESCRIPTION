@@ -26,9 +26,8 @@ Imports:
     fs,
     future.apply,
     glue,
-    googledrive,
     hms,
-    httr2,
+    httr2 (>= 1.0.4),
     methods,
     parallel,
     parallelly,
@@ -53,7 +52,8 @@ Suggests:
     sys,
     targets,
     testthat (>= 3.0.0),
-    withr
+    withr,
+    yaml
 VignetteBuilder:
     knitr,
     rmarkdown

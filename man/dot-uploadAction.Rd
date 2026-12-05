@@ -2,28 +2,31 @@
 % Please edit documentation in R/pipelineUpload.R
 \name{.uploadAction}
 \alias{.uploadAction}
-\title{What to do with a zip on Drive}
+\title{What to do with a zip in the bucket}
 \usage{
-.uploadAction(there, md5, gid = NULL, replace = FALSE)
+.uploadAction(there, md5, key = NULL, replace = FALSE, released = FALSE)
 }
 \arguments{
-\item{there}{data.frame with columns \code{id} and \code{md5} (\code{NA} when Drive gives none).}
+\item{there}{data.frame with columns \code{id} and \code{md5} (\code{NA} when the store gives none).}
 
 \item{md5}{character. The zip's MD5.}
 
-\item{gid}{character or \code{NULL}. The zip's Drive ID in the index, if it has one.}
+\item{key}{character or \code{NULL}. The zip's object key, if it has one.}
 
-\item{replace}{logical. Replace a differing same-named file in place?}
+\item{replace}{logical. Replace a differing object in place?}
+
+\item{released}{logical. Does a released index (the previous release's) refer to \code{key}?}
 }
 \value{
 list: \code{action} (\code{"found"}, \code{"update"} or \code{"upload"}) and \code{id} (\code{NA} for \code{"upload"}).
 }
 \description{
-Given the files of the same name already in the zip's release folder: reuse one with the same
-MD5 (\code{"found"}); else, if \code{replace}, replace a differing one in place (\code{"update"}), so its
-Drive ID, which the index holds as \code{gid}, stays the same; else upload a new file (\code{"upload"}).
-When several same-named files differ, the one with ID \code{gid} is updated; if none has it, this
-stops. Without \code{replace}, a differing same-named file stops the upload, so a shipped
-release's files change only when the maintainer asks (\code{replace_changed} in \verb{_local.R}).
+Given the objects already under the zip's key (one at most in a bucket): reuse one with the
+same MD5 (\code{"found"}); else, if \code{replace}, replace a differing one in place (\code{"update"}); else
+upload a new object (\code{"upload"}). When several candidates differ, the one with ID \code{key} is
+updated; if none has it, this stops. Without \code{replace}, a differing object stops the upload,
+so a release's files change only when the maintainer asks (\code{replace_changed} in \verb{_local.R}).
+An object a released index refers to (\code{released}) is never replaced: installed copies of that
+release check downloads against its MD5, so a fix to released data needs a new release id.
 }
 \keyword{internal}

@@ -18,15 +18,42 @@ writeDem <- function(dir, tile, values) {
   f
 }
 
+## a DEM tile as ClimateNA needs it: 3 arcmin lon/lat cells, CRLF line ends
+writeDem3 <- function(dir, tile) {
+  r <- terra::rast(
+    nrows = 2,
+    ncols = 2,
+    xmin = 0,
+    xmax = 0.1,
+    ymin = 0,
+    ymax = 0.1,
+    crs = "EPSG:4326"
+  )
+  terra::values(r) <- 1:4
+  f <- file.path(dir, paste0("can_dem_", tile, ".asc"))
+  terra::writeRaster(r, f, NAflag = -9999, overwrite = TRUE)
+  rewrite_asc(f)
+  f
+}
+
 test_that("pipeline_dem_files names one file per tile and stops on a missing one", {
   e <- pipelineEnv()
   d <- withr::local_tempdir()
-  writeDem(d, 1, 1:4)
-  writeDem(d, 2, 1:4)
-  f <- e$pipeline_dem_files(d, c(1L, 2L))
+  writeDem3(d, 1)
+  writeDem3(d, 2)
+  f <- e$pipeline_dem_files(d, c(1L, 2L), "3arcmin")
   expect_named(f, c("1", "2"))
   expect_true(all(file.exists(f)))
-  expect_error(e$pipeline_dem_files(d, c(1L, 3L)), "no DEM tile.*3")
+  expect_error(e$pipeline_dem_files(d, c(1L, 3L), "3arcmin"), "no DEM tile.*3")
+})
+
+test_that("pipeline_dem_files checks each DEM file against the release's resolution", {
+  e <- pipelineEnv()
+  d <- withr::local_tempdir()
+  writeDem3(d, 1)
+  expect_error(e$pipeline_dem_files(d, 1L, "1arcmin"), "cell size")
+  writeDem(d, 2, 1:4) ## LF line ends, as terra writes them on Linux
+  expect_error(e$pipeline_dem_files(d, 2L, "3arcmin"), "CRLF")
 })
 
 test_that("pipeline_tile_masks names each tile's mask and land cells by its DEM file", {
