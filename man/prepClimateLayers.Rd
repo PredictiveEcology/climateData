@@ -67,11 +67,13 @@ used to tag \code{Cache} entries.}
 \item{...}{additional arguments (not used)}
 }
 \description{
-Prepare rasters for derived and 'as-is' climate variables
+Archives are downloaded and extracted to a subfolder of \code{srcdir} named for the data release
+(\code{climateDataRelease()$release_id}, e.g. \verb{cna-v7.70-3arcmin}). A new release's archives keep
+the earlier names, so they would otherwise not replace files already in \code{srcdir}. Folders
+from earlier releases are not used again and can be deleted.
 }
 \examples{
 if (require("archive", quietly = TRUE) &&
-    require("googledrive", quietly = TRUE) &&
     require("SpaDES.tools", quietly = TRUE) &&
     !isTRUE(as.logical(Sys.getenv("CI", "false")))) {
   dPath <- file.path(tempdir(), "test_prepClimateLayers")
@@ -121,7 +123,7 @@ if (require("archive", quietly = TRUE) &&
 
   climateRasters <- prepClimateLayers(
     climateVarsList = climateVariables,
-    srcdir = climatePath,    ## raw inputs, downloaded from Google Drive
+    srcdir = climatePath,    ## raw inputs, downloaded from the bucket
     dstdir = climatePathOut, ## intermediate + final outputs
     gcm = GCM,
     ssp = SSP,

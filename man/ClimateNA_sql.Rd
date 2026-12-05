@@ -2,24 +2,28 @@
 % Please edit documentation in R/ClimateNA_createTiles.R
 \name{ClimateNA_sql}
 \alias{ClimateNA_sql}
-\alias{checksums_sql}
-\title{Connect to ClimateNA tile and checksums database}
+\title{Connect to a table of the ClimateNA tile index}
 \usage{
-ClimateNA_sql(dbfile, type)
-
-checksums_sql(dbfile, type)
+ClimateNA_sql(dbfile, type, readonly = FALSE)
 }
 \arguments{
 \item{dbfile}{path to \code{.sqlite} database file}
 
 \item{type}{character. denotes the table in the sqlite database to access.
 one of 'historical', 'future', 'historical_normals', or 'future_normals'.}
+
+\item{readonly}{logical. If \code{TRUE}, open the database read-only (it is never written to, and a missing
+table is not created). Use for lookups, so that many processes can read one database at once.}
 }
 \value{
 named list containing:
 - \code{db}, the database connection;
-- \code{df}, a lazy \code{tbl_dbi} object (see \code{dbplyr}).
+- \code{df}, a lazy \code{tbl_dbi} object of the type's view (see \code{dbplyr}).
 }
 \description{
-Connect to ClimateNA tile and checksums database
+A type's rows are in the table \verb{tiles_<type>}, each referring to its archive (the \code{archives}
+table) by id. The view named for the type gives each row with its archive's \code{zipfile},
+\code{archived}, \code{key} and \code{uploaded} (the archive's \code{verified}), and is what \code{df} reads. With
+\code{readonly = FALSE}, the tables and the view are created when missing; rows are written to
+\verb{tiles_<type>}.
 }

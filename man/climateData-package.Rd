@@ -11,6 +11,7 @@ Utilities for working with North American climate data from 'ClimateNA' \url{htt
 \seealso{
 Useful links:
 \itemize{
+  \item \url{https://predictiveecology.github.io/climateData/}
   \item \url{https://github.com/PredictiveEcology/climateData}
   \item Report bugs at \url{https://github.com/PredictiveEcology/climateData/issues}
 }
@@ -21,6 +22,7 @@ Useful links:
 
 Authors:
 \itemize{
+  \item Alex M Chubaty \email{achubaty@for-cast.ca} (\href{https://orcid.org/0000-0001-7146-8135}{ORCID})
   \item Ian Eddy \email{ian.eddy@nrcan-rncan.gc.ca} (\href{https://orcid.org/0000-0001-7397-2116}{ORCID})
   \item Eliot McIntire \email{eliot.mcintire@nrcan-rncan.gc.ca} (\href{https://orcid.org/0000-0002-6914-8316}{ORCID})
 }

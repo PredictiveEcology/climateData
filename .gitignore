@@ -29,3 +29,14 @@ vignettes/*.pdf
 tmp/
 *.utf8.md
 *.knit.md
+
+.claude/
+
+## scratch: drafts, plans, handoffs
+_tmp/
+
+## pkgdown site (built by GitHub Actions)
+docs/
+
+## per-machine pipeline settings
+data-raw/pipeline/_local.R

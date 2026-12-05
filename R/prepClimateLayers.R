@@ -1,5 +1,31 @@
 .allowedClimDotsNames <- c("historical_period", "historical_years", "future_period", "future_years")
 
+## Internal functions that build the layers `prepClimateLayers()` caches. Their bodies are part of the
+## cache key, so a change to any of them (e.g. `climateMosaicsParallel()`) rebuilds the cached
+## layers.
+.climateBuilders <- c(
+  "climateMosaicsParallel",
+  "climateMosaicsNormalsParallel",
+  "climateStacksByYear",
+  "climateStacksByPeriod",
+  "calcStackLayersType",
+  "calcAsIs",
+  "calcMDC",
+  "calcCumMDC"
+)
+
+#' Digest of the bodies of the layer-building functions
+#'
+#' @param envir environment in which to find `.climateBuilders`.
+#' @return a digest string.
+#' @keywords internal
+#' @importFrom reproducible .robustDigest
+climateBuilderDigest <- function(envir = topenv()) {
+  mget(.climateBuilders, envir = envir) |>
+    lapply(function(f) list(formals(f), body(f))) |>
+    .robustDigest()
+}
+
 #' Determine MSYN type of a climate variable
 #'
 #' @template ClimateNA_climVars
@@ -7,28 +33,36 @@
 #' @export
 #' @rdname climVarTypes
 whichMSYN <- function(climVars) {
-  vapply(climVars, function(x) {
-    if (grepl("_normal$", x)) {
-      "N" ## all normals are yearly/annual?
-    } else if (grepl(".*_(wt|sp|sm|at)$", x)) {
-      "S"
-    } else  if (grepl(".*[0-1][1-9]$", x)) {
-      "M"
-    } else {
-      "Y"
-    }
-  }, character(1))
+  vapply(
+    climVars,
+    function(x) {
+      if (grepl("_normal$", x)) {
+        "N" ## all normals are yearly/annual?
+      } else if (grepl(".*_(wt|sp|sm|at)$", x)) {
+        "S"
+      } else if (grepl(".*[0-1][1-9]$", x)) {
+        "M"
+      } else {
+        "Y"
+      }
+    },
+    character(1)
+  )
 }
 
 #' @export
 #' @importFrom dplyr first
 #' @rdname climVarTypes
 whichTypes <- function(climVars) {
-  vapply(climVars, function(x) {
-    type <- strsplit(x, "_") |> unlist() |> dplyr::first()
-    type <- ifelse(grepl("_normal$", x), paste0(type, "_normal"), type)
-    return(type)
-  }, character(1))
+  vapply(
+    climVars,
+    function(x) {
+      type <- strsplit(x, "_") |> unlist() |> dplyr::first()
+      type <- ifelse(grepl("_normal$", x), paste0(type, "_normal"), type)
+      return(type)
+    },
+    character(1)
+  )
 }
 
 #' Extract historical or future years (or periods) from a climate variables list
@@ -52,6 +86,11 @@ extractTimes <- function(climateVarsList, type) {
 }
 
 #' Prepare rasters for derived and 'as-is' climate variables
+#'
+#' Archives are downloaded and extracted to a subfolder of `srcdir` named for the data release
+#' (`climateDataRelease()$release_id`, e.g. `cna-v7.70-3arcmin`). A new release's archives keep
+#' the earlier names, so they would otherwise not replace files already in `srcdir`. Folders
+#' from earlier releases are not used again and can be deleted.
 #'
 #' @template climVarsList
 #'
@@ -84,7 +123,6 @@ extractTimes <- function(climateVarsList, type) {
 #'
 #' @examples
 #' if (require("archive", quietly = TRUE) &&
-#'     require("googledrive", quietly = TRUE) &&
 #'     require("SpaDES.tools", quietly = TRUE) &&
 #'     !isTRUE(as.logical(Sys.getenv("CI", "false")))) {
 #'   dPath <- file.path(tempdir(), "test_prepClimateLayers")
@@ -134,7 +172,7 @@ extractTimes <- function(climateVarsList, type) {
 #'
 #'   climateRasters <- prepClimateLayers(
 #'     climateVarsList = climateVariables,
-#'     srcdir = climatePath,    ## raw inputs, downloaded from Google Drive
+#'     srcdir = climatePath,    ## raw inputs, downloaded from the bucket
 #'     dstdir = climatePathOut, ## intermediate + final outputs
 #'     gcm = GCM,
 #'     ssp = SSP,
@@ -144,18 +182,30 @@ extractTimes <- function(climateVarsList, type) {
 #'     rasterToMatch = rasterToMatch
 #'   )
 #' }
-prepClimateLayers <- function(climateVarsList, srcdir, dstdir,
-                              tile = NULL,
-                              gcm = NULL, ssp = NULL, cl = NULL,
-                              studyArea = NULL, studyAreaName = NULL, rasterToMatch = NULL,
-                              currentModuleName = "NoModule", ...) {
+prepClimateLayers <- function(
+  climateVarsList,
+  srcdir,
+  dstdir,
+  tile = NULL,
+  gcm = NULL,
+  ssp = NULL,
+  cl = NULL,
+  studyArea = NULL,
+  studyAreaName = NULL,
+  rasterToMatch = NULL,
+  currentModuleName = "NoModule",
+  ...
+) {
   stopifnot(
-    !missing(srcdir), !missing(dstdir),
+    !missing(srcdir),
+    !missing(dstdir),
     (!is.null(tile) && is.null(studyArea) && is.null(rasterToMatch)) || ## pass tile but not sA/RTM
       (is.null(tile) && !is.null(studyArea) && !is.null(rasterToMatch)) ## pass sA/RTM but not tile
   )
 
-  climatePath <- srcdir
+  ## one folder per data release: a new release's zips keep the old names, and reproducible skips
+  ## the download when a zip of that name and its files are already in the folder
+  climatePath <- file.path(srcdir, climateDataRelease()$release_id)
   climatePathOut <- dstdir
 
   ## need full study area perimeter w/o subpolygons
@@ -176,24 +226,14 @@ prepClimateLayers <- function(climateVarsList, srcdir, dstdir,
   ## monthly vars: XXX00
   ## seasonal vars: XXX_zz
   ## normal vars: will need to be prefixed with 'normal_'
-  needVars <- purrr::transpose(climateVarsList)[["vars"]] |>
-    unlist() |>
-    unname() |>
-    unique()
+  needVars <- purrr::transpose(climateVarsList)[["vars"]] |> unlist() |> unname() |> unique()
+  .stopIfLegacyRadiation(needVars)
   types <- whichTypes(needVars)
   MSYN <- whichMSYN(needVars)
-  unique_types_msy <- paste0(types, "_", MSYN) |> gsub("_normal", "", x = _) |> unique()
-  ## TODO: for now, seasonal variables are only available in the MSY ("all") archives
-  unique_types_msy <- gsub("^historical_S$", "historical_MSY", unique_types_msy) |> unique()
-  unique_types_msy <- gsub("^future_S$", "future_MSY", unique_types_msy) |> unique()
-
-  ## consolidate types -- if all needed, download all variables in same archive
-  if (all(c("historical_M", "historical_S", "historical_Y") %in% unique_types_msy)) {
-    unique_types_msy <- gsub("^historical_(M|S|Y)$", "historical_MSY", unique_types_msy) |> unique()
-  }
-  if (all(c("future_M", "future_S", "future_Y") %in% unique_types_msy)) {
-    unique_types_msy <- gsub("^future_(M|S|Y)$", "future_MSY", unique_types_msy) |> unique()
-  }
+  unique_types_msy <- paste0(types, "_", MSYN) |>
+    gsub("_normal", "", x = _) |>
+    unique() |>
+    .consolidateClimateTypes()
 
   ## determine which years / periods we need to get
   historical_years <- extractTimes(climateVarsList, "historical_years")
@@ -208,41 +248,80 @@ prepClimateLayers <- function(climateVarsList, srcdir, dstdir,
       msy <- strsplit(type_msyn, "historical_")[[1]] |> dplyr::last()
       climatePath_type <- file.path(climatePath, type)
       urls <- getClimateURLs(type = type, tile = tile, years = historical_years, msy = msy)
-      out <- getClimateTiles(tile = tile, climateURLs = urls, climatePath = climatePath_type,
-                             needVars = needVars)
-      allDirs <- file.path(climatePath_type, rep(tile, length(historical_years)),
-                           paste0("Year_", historical_years, msy)) |> sort()
+      out <- getClimateTiles(
+        tile = tile,
+        climateURLs = urls,
+        climatePath = climatePath_type,
+        needVars = needVars
+      )
+      allDirs <- file.path(
+        climatePath_type,
+        rep(tile, length(historical_years)),
+        paste0("Year_", historical_years, msy)
+      ) |>
+        sort()
     } else if (type_msyn == "historical_N") {
       type <- "historical_normals"
       climatePath_type <- file.path(climatePath, "historical", "normals")
       urls <- getClimateURLs(type = type, tile = tile, msy = "Y")
-      out <- getClimateTiles(tile = tile, climateURLs = urls, climatePath = climatePath_type,
-                             needVars = needVars)
-      allDirs <- file.path(climatePath_type, rep(tile, length(historical_period)),
-                           paste0("Normal_", historical_period, "Y")) |> sort()
+      out <- getClimateTiles(
+        tile = tile,
+        climateURLs = urls,
+        climatePath = climatePath_type,
+        needVars = needVars
+      )
+      allDirs <- file.path(
+        climatePath_type,
+        rep(tile, length(historical_period)),
+        paste0("Normal_", historical_period, "Y")
+      ) |>
+        sort()
     } else if (type_msyn %in% c("future_M", "future_S", "future_Y", "future_MSY")) {
       type <- "future"
       msy <- strsplit(type_msyn, "future_")[[1]] |> dplyr::last()
       climatePath_type <- file.path(climatePath, type)
-      urls <- getClimateURLs(type = type, tile = tile, years = future_years, msy = msy, gcm = gcm, ssp = ssp)
-      out <- getClimateTiles(tile = tile, climateURLs = urls, climatePath = climatePath_type,
-                             needVars = needVars)
-      allDirs <- file.path(climatePath_type, rep(tile, length(future_years)),
-                           paste0(gcm, "_ssp", ssp, "@", future_years, msy)) |> sort()
+      urls <- getClimateURLs(
+        type = type,
+        tile = tile,
+        years = future_years,
+        msy = msy,
+        gcm = gcm,
+        ssp = ssp
+      )
+      out <- getClimateTiles(
+        tile = tile,
+        climateURLs = urls,
+        climatePath = climatePath_type,
+        needVars = needVars
+      )
+      allDirs <- file.path(
+        climatePath_type,
+        rep(tile, length(future_years)),
+        paste0(gcm, "_ssp", ssp, "@", future_years, msy)
+      ) |>
+        sort()
     } else if (type_msyn == "future_N") {
-      stop("future normals not yet implemented") ## TODO: get data, implement and verify
       type <- "future_normals"
       climatePath_type <- file.path(climatePath, "future", "normals")
       urls <- getClimateURLs(type = type, tile = tile, msy = "Y", gcm = gcm, ssp = ssp)
-      out <- getClimateTiles(tile = tile, climateURLs = urls, climatePath = climatePath_type,
-                             needVars = needVars)
-      allDirs <- file.path(climatePath_type, rep(tile, length(future_period)), paste0(gcm, "_ssp", ssp),
-                           paste0("Normal_", future_period, "Y")) |> sort() ## TODO: verify paths
+      out <- getClimateTiles(
+        tile = tile,
+        climateURLs = urls,
+        climatePath = climatePath_type,
+        needVars = needVars
+      )
+      ## every tile x period, with the folder name ClimateNA writes (e.g. CanESM5_ssp245_2011-2040Y)
+      allDirs <- file.path(
+        climatePath_type,
+        rep(tile, each = length(future_period)),
+        rep(.periodFolder("future_normals", future_period, "Y", gcm, ssp), times = length(tile))
+      ) |>
+        sort()
     } else {
       stop("unknown climate variable type: ", type_msyn)
     }
 
-    stopifnot(all(dir.exists(allDirs)))
+    .stopIfMissingClimateDirs(allDirs)
 
     return(out)
   })
@@ -339,27 +418,52 @@ prepClimateLayers <- function(climateVarsList, srcdir, dstdir,
   tifs_nrm <- append(tifs_hist_nrm, tifs_futu_nrm)
   tifs <- append(tifs_msy, tifs_nrm)
   if (!all(file.exists(unlist(tifs)))) {
-    stop("The following mosaic rasters could not be found:\n",
-         paste(basename(tifs[!file.exists(tifs)]), collapse = ", "), ".\n",
-         "Please check that all source data files are present in ", dstdir, ".")
+    stop(
+      "The following mosaic rasters could not be found:\n",
+      paste(basename(tifs[!file.exists(tifs)]), collapse = ", "),
+      ".\n",
+      "Please check that all source data files are present in ",
+      dstdir,
+      "."
+    )
   }
 
   ## ClimateNA v7.41 (August 01, 2023) release note:
   ## Climate variables with decimals are no longer converted to integers in raster format.
-  climStacks_historical_MSY <- climateStacksByYear(tifs = tifs_hist_msy, climVars = vars_hist_msy,
-                                                 type = "historical", years = historical_years)
+  climStacks_historical_MSY <- climateStacksByYear(
+    tifs = tifs_hist_msy,
+    climVars = vars_hist_msy,
+    type = "historical",
+    years = historical_years
+  )
 
-  climStacks_historical_N <- climateStacksByPeriod(tifs = tifs_hist_nrm, climVars = vars_hist_nrm,
-                                                 type = "historical", period = historical_period)
+  climStacks_historical_N <- climateStacksByPeriod(
+    tifs = tifs_hist_nrm,
+    climVars = vars_hist_nrm,
+    type = "historical",
+    period = historical_period
+  )
 
-  climStacks_future_MSY <- climateStacksByYear(tifs = tifs_futu_msy, climVars = vars_futu_msy,
-                                               type = "future", years = future_years)
+  climStacks_future_MSY <- climateStacksByYear(
+    tifs = tifs_futu_msy,
+    climVars = vars_futu_msy,
+    type = "future",
+    years = future_years
+  )
 
-  climStacks_future_N <- climateStacksByPeriod(tifs = tifs_futu_nrm, climVars = vars_futu_nrm,
-                                               type = "future", period = future_period)
+  climStacks_future_N <- climateStacksByPeriod(
+    tifs = tifs_futu_nrm,
+    climVars = vars_futu_nrm,
+    type = "future",
+    period = future_period
+  )
 
-  climStacks <- c(climStacks_historical_MSY, climStacks_future_MSY,
-                  climStacks_historical_N, climStacks_future_N)
+  climStacks <- c(
+    climStacks_historical_MSY,
+    climStacks_future_MSY,
+    climStacks_historical_N,
+    climStacks_future_N
+  )
 
   ## 4. do `climateVarsList$newVar$fun` to the tifs (still **unprojected**)
   climDataFun <- lapply(climateVarsList, function(newClimVar) {
@@ -389,15 +493,12 @@ prepClimateLayers <- function(climateVarsList, srcdir, dstdir,
     }
 
     if (any(!names(climDots) %in% .allowedClimDotsNames)) {
-      warning(paste("'climateVarsList' element '.dots' with possibly incorrect name:\n",
-                    names(climDots)))
+      warning(glue::glue(
+        "'climateVarsList' element '.dots' with possibly incorrect name:\n{names(climDots)}"
+      ))
     }
     ## end assertions/checks
-    funOut <- do.call(eval(climFun), list(
-      stacks = climStacks,
-      layers = climVars,
-      .dots = climDots
-    ))
+    funOut <- do.call(eval(climFun), list(stacks = climStacks, layers = climVars, .dots = climDots))
 
     return(funOut)
   })
@@ -407,10 +508,16 @@ prepClimateLayers <- function(climateVarsList, srcdir, dstdir,
     studyAreaName <- paste0("tiles_", paste0(tile, collapse = "-"))
   }
 
-  digest4cache <- c("climatePathOut", "currentModuleName",
-                    .allowedClimDotsNames,
-                    "rasterToMatch", "studyArea", "studyAreaName") |>
+  digest4cache <- c(
+    "climatePathOut",
+    "currentModuleName",
+    .allowedClimDotsNames,
+    "rasterToMatch",
+    "studyArea",
+    "studyAreaName"
+  ) |>
     mget(envir = environment()) |>
+    c(builders = climateBuilderDigest()) |>
     .robustDigest(object = _)
 
   climData <- lapply(names(climDataFun), function(nm) {
@@ -418,15 +525,14 @@ prepClimateLayers <- function(climateVarsList, srcdir, dstdir,
     type <- strsplit(nm, "_")[[1]] |> dplyr::first()
     var <- stringr::str_remove(nm, paste0(type, "_"))
     fname <- paste(var, type, studyAreaName, sep = "_")
-    climRast <-
-      postProcessTo(
-        from = newClimRast,
-        to = rasterToMatch,
-        maskTo = studyArea,
-        writeTo = file.path(climatePathOut, paste0(fname, ".tif")),
-        useCache = FALSE, ## use internal cache for postProcessTo
-        overwrite = TRUE
-      ) |>
+    climRast <- postProcessTo(
+      from = newClimRast,
+      to = rasterToMatch,
+      maskTo = studyArea,
+      writeTo = file.path(climatePathOut, paste0(fname, ".tif")),
+      useCache = FALSE, ## use internal cache for postProcessTo
+      overwrite = TRUE
+    ) |>
       Cache(
         omitArgs = c("to", "maskTo", "overwrite"), # don't digest these each time
         .functionName = paste0("prepClimateLayers_", fname),
@@ -441,4 +547,24 @@ prepClimateLayers <- function(climateVarsList, srcdir, dstdir,
   names(climData) <- names(climDataFun) ## TODO: verify
 
   return(climData)
+}
+
+## Which archives to download, from the needed "<type>_<M|S|Y|N>" types. An MSY ("all") archive
+## holds every file of the M, S and Y archives (checked: 180 monthly, 60 seasonal and 25 yearly
+## files per year). Seasonal variables alone come from the S archives that v3.0.0 data releases
+## publish; with monthly or yearly ones, from MSY. Once MSY is needed, M and Y come from it too --
+## downloading them separately is redundant, and some older M archives on the server are
+## incomplete (e.g. tile 46's future 2080s lacks 2085), which stopped runs.
+.consolidateClimateTypes <- function(types) {
+  for (tp in c("historical", "future")) {
+    if (paste0(tp, "_S") %in% types && any(paste0(tp, c("_M", "_Y")) %in% types)) {
+      types[types == paste0(tp, "_S")] <- paste0(tp, "_MSY")
+    }
+  }
+  for (tp in c("historical", "future")) {
+    if (paste0(tp, "_MSY") %in% types) {
+      types <- sub(paste0("^", tp, "_(M|Y)$"), paste0(tp, "_MSY"), types)
+    }
+  }
+  unique(types)
 }

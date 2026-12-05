@@ -2,7 +2,7 @@
 % Please edit documentation in R/ClimateNA_createTiles.R
 \name{rewrite_asc}
 \alias{rewrite_asc}
-\title{Rewrite a \code{.asc} raster file to use Windows (CR) line-endings}
+\title{Rewrite a \code{.asc} raster file to use Windows (CRLF) line-endings}
 \usage{
 rewrite_asc(f)
 }
@@ -10,5 +10,6 @@ rewrite_asc(f)
 \item{f}{character. path to a \code{.asc} raster file}
 }
 \description{
-Rewrite a \code{.asc} raster file to use Windows (CR) line-endings
+ClimateNA reads DEM files only with Windows line endings. The file is rewritten with CRLF line
+endings on every platform.
 }

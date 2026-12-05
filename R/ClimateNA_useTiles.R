@@ -1,5 +1,5 @@
 utils::globalVariables(c(
-  "gid", "period", "tileid", "year"
+  "key", "period", "tileid", "year"
 ))
 
 #' Identify ClimateNA tiles overlapping a study area
@@ -38,13 +38,15 @@ whereAmI <- function(studyArea) {
 #' (getClimateTable(type = "historical_normals", tile = 1, msy = "Y"))
 #' (getClimateTable(type = "future_normals", tile = 1, msy = "Y",
 #'                  gcm = "CanESM5", ssp = 370)) ## none yet available
-getClimateTable <- function(type = NULL, tile = NULL, years = NULL, msy = NULL,
-                            gcm = NULL, ssp = NULL) {
-  stopifnot(
-    type %in% .allowedClimateTypes,
-    !is.null(tile),
-    !is.null(msy)
-  )
+getClimateTable <- function(
+  type = NULL,
+  tile = NULL,
+  years = NULL,
+  msy = NULL,
+  gcm = NULL,
+  ssp = NULL
+) {
+  stopifnot(type %in% .allowedClimateTypes, !is.null(tile), !is.null(msy))
 
   if (isTRUE(grepl("future", type))) {
     stopifnot(!is.null(gcm), !is.null(ssp))
@@ -54,7 +56,7 @@ getClimateTable <- function(type = NULL, tile = NULL, years = NULL, msy = NULL,
     stopifnot(!is.null(years))
   }
 
-  dbdf <- ClimateNA_sql(ClimateNA_tiles_sqlite(), type)
+  dbdf <- ClimateNA_sql(ClimateNA_tiles_sqlite(), type, readonly = TRUE)
   climate_db <- dbdf[["db"]]
   climate_df <- dbdf[["df"]]
   on.exit(DBI::dbDisconnect(climate_db), add = TRUE)
@@ -62,15 +64,26 @@ getClimateTable <- function(type = NULL, tile = NULL, years = NULL, msy = NULL,
   climate_dt <- if (type == "historical") {
     dplyr::filter(climate_df, tileid %in% !!tile, msy %in% !!msy, year %in% !!years)
   } else if (type == "future") {
-    dplyr::filter(climate_df, tileid %in% !!tile, msy %in% !!msy, year %in% !!years,
-                  gcm == !!gcm, ssp == !!as.character(ssp))
+    dplyr::filter(
+      climate_df,
+      tileid %in% !!tile,
+      msy %in% !!msy,
+      year %in% !!years,
+      gcm == !!gcm,
+      ssp == !!as.character(ssp)
+    )
   } else if (type == "historical_normals") {
     ## all periods in single zip
     dplyr::filter(climate_df, tileid %in% !!tile, msy %in% !!msy)
   } else if (type == "future_normals") {
     ## all periods in single zip per gcm_ssp
-    dplyr::filter(climate_df, tileid %in% !!tile, msy %in% !!msy,
-                  gcm == !!gcm, ssp == !!as.character(ssp))
+    dplyr::filter(
+      climate_df,
+      tileid %in% !!tile,
+      msy %in% !!msy,
+      gcm == !!gcm,
+      ssp == !!as.character(ssp)
+    )
   }
   climate_dt <- dplyr::collect(climate_dt)
 }
@@ -104,29 +117,76 @@ getNormalsPeriods <- function(type = NULL, tile = NULL, msy = "Y", gcm = NULL, s
 #' @template ClimateNA_msy
 #' @template ClimateNA_gcmssp
 #'
-#' @return list of Google Drive ids, with names corresponding the tile ids.
+#' @return list of data frames, one per tile (named by tile id), with one row per archive:
+#'   `url`, the archive's public URL, and `md5`, its MD5 checksum as recorded in the tile index.
 #'
 #' @export
 #' @importFrom data.table .SD as.data.table
-getClimateURLs <- function(type = NULL, tile = NULL, years = NULL, msy = NULL,
-                           gcm = NULL, ssp = NULL) {
-  climate_dt <- getClimateTable(type = type, tile = tile, years = years, msy = msy,
-                                gcm = gcm, ssp = ssp) |>
+getClimateURLs <- function(
+  type = NULL,
+  tile = NULL,
+  years = NULL,
+  msy = NULL,
+  gcm = NULL,
+  ssp = NULL
+) {
+  climate_dt <- getClimateTable(
+    type = type,
+    tile = tile,
+    years = years,
+    msy = msy,
+    gcm = gcm,
+    ssp = ssp
+  ) |>
     as.data.table()
-  subsetdt <- climate_dt[, .SD, .SDcols = c("tileid", "gid")] |> unique()
+  ## a row whose archive is missing from the archives table (a broken index) has no key
+  lost <- climate_dt[is.na(key)]
+  if (nrow(lost) > 0) {
+    when <- if ("year" %in% names(lost)) lost$year else lost$period
+    stop(
+      "The tile index ",
+      ClimateNA_tiles_sqlite(),
+      " has no archives row for ",
+      paste(unique(paste("tile", lost$tileid, when, lost$msy)), collapse = ", "),
+      call. = FALSE
+    )
+  }
+  subsetdt <- climate_dt[, .SD, .SDcols = c("tileid", "key")] |> unique()
+  baseUrl <- .indexBaseUrl()
+  md5 <- .archiveMd5(unique(subsetdt$key))
   url <- lapply(unique(subsetdt$tileid), function(t) {
-    subsetdt[tileid == t, gid]
+    k <- subsetdt[tileid == t, key]
+    data.frame(url = paste0(baseUrl, "/", k), md5 = unname(md5[k]))
   })
   names(url) <- unique(subsetdt$tileid)
 
   return(url)
 }
 
+## The MD5 the tile index records for each archive key, named by key. Stops naming any key that the
+## index's archives table lacks (a broken index), rather than return NA.
+.archiveMd5 <- function(keys, dbfile = ClimateNA_tiles_sqlite()) {
+  db <- sqlite_connect_db(dbfile, readonly = TRUE)
+  on.exit(DBI::dbDisconnect(db), add = TRUE)
+  a <- DBI::dbGetQuery(db, "SELECT key, md5 FROM archives WHERE key = ?", params = list(keys))
+  md5 <- stats::setNames(a$md5, a$key)[keys]
+  if (anyNA(md5)) {
+    stop(
+      paste(keys[is.na(md5)], collapse = ", "),
+      ": not in the archives table of the tile index ",
+      dbfile,
+      call. = FALSE
+    )
+  }
+  md5
+}
+
 #' Download and extract multiple archives per tile (by decade)
 #'
 #' @template ClimateNA_tile
 #'
-#' @param climateURLs list of lists of tile URLs, with outer list names corresponding to tile ids.
+#' @param climateURLs list of data frames of tile archives (`url` and `md5`, as returned by
+#'   [getClimateURLs()]), named by tile id.
 #'
 #' @param climatePath character string specifying the directory path to put climate data.
 #'
@@ -134,88 +194,55 @@ getClimateURLs <- function(type = NULL, tile = NULL, years = NULL, msy = NULL,
 #'   with a prefix of either `historical_` or `future_`.
 #'   e.g., `c("historical_CMD_sm", "future_CMD_sp")`.
 #'   If `NULL`, the default, then all files will be extracted.
-#' @param type A character string, either "historical", "future", "projected"
 #'
-#' @return (invisibly) a list of length `tileIDs` containing the result of `preProcess()` calls
+#' @return (invisibly) a list with one element per tile, of no use: `getClimateTiles()` is called
+#'   for its side effect, the tile's archives downloaded to and extracted in
+#'   `<climatePath>/<tile>`.
 #'
 #' @export
-#' @importFrom reproducible preProcess
 getClimateTiles <- function(tile, climateURLs, climatePath, needVars = NULL) {
-  stopifnot(requireNamespace("googledrive", quietly = TRUE))
-
-  # needVars <- get("needVars", whereInStack("needVars"))
-  if (is.null(needVars))
+  if (is.null(needVars)) {
     needVars <- ""
+  }
   climateVars <- unique(gsub("historical\\_|future\\_|projected_", "", needVars))
+  climateVars <- unique(gsub("_normal", "", climateVars)) #normals are in their own archive
   climateVarsGrep <- paste(climateVars, collapse = "|")
 
-  owd <- getwd()
-  on.exit(options(owd))
-  lapply(tile, climateURL = climateURLs, function(climateTile, climateURL) {
+  lapply(tile, function(climateTile) {
     workingPath <- file.path(climatePath, climateTile)
     reproducible::checkPath(workingPath, create = TRUE)
-    ow <- setwd(workingPath)
-    on.exit(options(ow))
     ## TODO: the zip files are being put inside the tile directory, but should be one level up
     climateTileChar <- paste0("tile_", climateTile)
-    preProcessOut <- lapply(climateURL[[as.character(climateTile)]], function(url) {
-      # inner <- preProcess(
-      #   url = googledrive::as_id(url),
-      #   alsoExtract = "none",
-      #   archive = "2_MSY_1990.zip",
-      #   # fun = quote(extractJustAFew(climatePath, climateTile, inner)),
-      #   targetFile = NA_character_, # don't extract anything
-      #   destinationPath = file.path(climatePath, climateTile) ## keep tile dir structure
-      # ) |> Cache(.functionName = paste0("preProcess_climateData_", climateTile, "_", url))
-
-      # This is previous version
-      # preProcess(
-      #   url = googledrive::as_id(url),
-      #   targetFile = NULL, # don't extract anything
-      #   destinationPath = file.path(climatePath, climateTile) ## keep tile dir structure
-      # ) |> Cache(.functionName = paste0("preProcess_climateData_", climateTile, "_", url))
-
-      abc <- reproducible::retry(retries = 2, reproducible:::assessGoogle(url)) # gets filename, file.size, md5sum
-      remoteMD5 <- attr(abc, "drive_resource")[[1]]$md5Checksum
-      localMD5 <- if (file.exists(abc)) unname(tools::md5sum(abc)) else ""
-      if (!identical(remoteMD5, localMD5)) {
-        for (i in 1:2) {
-          message("Downloading from Google Drive...")
-          dwnld <- googledrive::drive_download(file = googledrive::as_id(url), verbose = TRUE,  overwrite = TRUE)
-          abc <- file.path(getwd(), dwnld$local_path)
-          localMD5 <- unname(tools::md5sum(dwnld$name))
-          if (identical(remoteMD5, localMD5))
-            break
-          if (i == 2)
-            stop("Failed to correctly download file from Google Drive; please check connection")
-        }
-
-      } else {
-        message("skipping new download; local copy of zip already present and correct")
-      }
-      newFiles <- extractJustAFew(workingPath, abc, climateVarsGrep)
+    archives <- climateURLs[[as.character(climateTile)]]
+    out <- Map(url = archives$url, md5 = archives$md5, function(url, md5) {
+      zip <- .fetchArchive(url, md5, workingPath)
+      newFiles <- extractJustAFew(workingPath, zip, climateVarsGrep)
       message("extracted to ", workingPath, ":\n", paste(newFiles, collapse = ", "))
-        # |> Cache(.functionName = paste0("preProcess_unzip_", climateTile, "_", url))
+    }) |>
+      Cache(
+        .functionName = paste0(
+          "fetchClimateTiles_climateData_",
+          basename(climatePath),
+          "_",
+          climateTileChar
+        ),
+        .cacheExtra = list(
+          md5 = archives$md5,
+          climateVarsGrep = climateVarsGrep,
+          workingPath = workingPath
+        )
+      )
+    names(out) <- rep(climateTileChar, length(out))
 
-      ##  TODO: how to best use Cache here?
-      # Eliot: suggesting this simple Cache --
-      #  It means that the Cache will be on the tile by date, with essentially no
-      #   digesting other than the url and the path, i.e., content is not assessed
-      #   This will be fine for a single computer, and when there are no climate
-      #   data updates
-
-    }) |> Cache(.functionName = paste0("preProcess_climateData_", basename(climatePath), "_", climateTileChar))
-    names(preProcessOut) <- rep(climateTileChar, length(preProcessOut))
-
-    return(preProcessOut)
+    return(out)
   }) |>
     invisible()
 }
 
 extractJustAFew <- function(workingPath, archiveFile, climateVarsGrep) {
-  fia <- reproducible:::.listFilesInArchive(archiveFile)
+  fia <- .listFilesInArchive(archiveFile)
   filesToExtract <- grep(climateVarsGrep, fia, value = TRUE)
-  fff <- reproducible:::.whichExtractFn(archiveFile, args = list())
+  fff <- .whichExtractFn(archiveFile, args = list())
   tf <- tempfile()
   args <- list(file.path(archiveFile), files = filesToExtract)
   dir.create(tf, showWarnings = FALSE, recursive = TRUE)
@@ -224,10 +251,11 @@ extractJustAFew <- function(workingPath, archiveFile, climateVarsGrep) {
 
   args <- append(args, exdir)
   lala <- do.call(fff$fun, args)
-  if (any(fs::is_absolute_path(lala)))
+  if (any(fs::is_absolute_path(lala))) {
     if (nzchar(fs::path_common(c(tf, lala)))) {
       lala <- fs::path_rel(lala, tf)
     }
+  }
 
   dirsToMake <- unique(dirname(file.path(workingPath, lala)))
   de <- dir.exists(dirsToMake)
@@ -235,7 +263,12 @@ extractJustAFew <- function(workingPath, archiveFile, climateVarsGrep) {
     silence <- lapply(dirsToMake[de %in% FALSE], dir.create, showWarnings = FALSE, recursive = TRUE)
   }
   unlink(file.path(workingPath, lala), recursive = TRUE, force = TRUE)
-  reproducible::linkOrCopy(file.path(tf, lala), file.path(workingPath, lala), symlink = FALSE, verbose = FALSE)
+  reproducible::linkOrCopy(
+    file.path(tf, lala),
+    file.path(workingPath, lala),
+    symlink = FALSE,
+    verbose = FALSE
+  )
   lala
 }
 
@@ -259,8 +292,10 @@ extractJustAFew <- function(workingPath, archiveFile, climateVarsGrep) {
 climateMosaicsParallel <- function(y, climVars, tile, srcdir, dstdir) {
   lapply(climVars, function(v) {
     srcfiles <- srcdir |>
-      fs::dir_ls(regexp = paste0(tile, "$", collapse = "|"), type = "directory") |>
-      fs::dir_ls(regexp = y, type = "directory") |>
+      ## anchor at the path separator: "6$" alone also matches tile directories 16, 26, ...
+      fs::dir_ls(regexp = paste0("(/|\\\\)", tile, "$", collapse = "|"), type = "directory") |>
+      ## match the year in the directory's OWN name: the full path may contain it too (".../1990-2020/...")
+      fs::dir_ls(regexp = paste0("[^/\\\\]*", y, "[^/\\\\]*$"), type = "directory") |>
       fs::dir_ls(regexp = paste0("(/|\\\\)", v, "[.]asc$"), type = "file")
 
     stopifnot(length(srcfiles) > 0)
@@ -274,10 +309,11 @@ climateMosaicsParallel <- function(y, climVars, tile, srcdir, dstdir) {
 
       # ss <- mget(ls())
       # save(ss, file = paste0("~/tmp/stuff", basename(tempfile()), ".rda"))
+      ## cells ClimateNA computed without a DEM elevation are already NA in the archives
       if (length(srcfiles) == 1) {
         newMosaic <- terra::rast(srcfiles)
       } else {
-        newMosaic <- terra::sprc(srcfiles) |> terra::mosaic()
+        newMosaic <- lapply(srcfiles, terra::rast) |> terra::sprc() |> terra::mosaic()
       }
 
       writeRaster(newMosaic, filename = dsttif, overwrite = TRUE)
@@ -324,12 +360,22 @@ climateMosaicsParallel <- function(y, climVars, tile, srcdir, dstdir) {
 #' @importFrom tools file_path_sans_ext
 #'
 #' @rdname buildClimateMosaics
-buildClimateMosaics <- function(type, tile, climVars, years, gcm = NULL, ssp = NULL,
-                                srcdir = NULL, dstdir = NULL, cl = NULL) {
-
+buildClimateMosaics <- function(
+  type,
+  tile,
+  climVars,
+  years,
+  gcm = NULL,
+  ssp = NULL,
+  srcdir = NULL,
+  dstdir = NULL,
+  cl = NULL
+) {
   if (any(grepl("_normal$", climVars))) {
-    stop("At least one of 'climVars' is a climate normal variable; ",
-         "use buildClimateMosaicsNormals() for these.")
+    stop(
+      "At least one of 'climVars' is a climate normal variable; ",
+      "use buildClimateMosaicsNormals() for these."
+    )
   }
 
   if (any(is.null(srcdir), is.null(dstdir))) {
@@ -344,19 +390,34 @@ buildClimateMosaics <- function(type, tile, climVars, years, gcm = NULL, ssp = N
       ## TODO: use pemisc::optimalClusterNum() to determine cores based on number of years and tiles
       cores <- min(length(years), parallelly::availableCores(constraints = "connections"))
 
-      cl <- parallelly::makeClusterPSOCK(cores,
-                                         default_packages = c("fs", "terra"),
-                                         rscript_libs = .libPaths(),
-                                         autoStop = TRUE)
+      cl <- parallelly::makeClusterPSOCK(
+        cores,
+        default_packages = c("fs", "sf", "terra"),
+        rscript_libs = .libPaths(),
+        autoStop = TRUE
+      )
       on.exit(parallel::stopCluster(cl), add = TRUE)
     }
 
     ## don't flatten the out list; want to access list of climate variables per year
-    tifs <- parallel::parLapply(cl, years, fun = climateMosaicsParallel,
-                                climVars = climVars, tile = tile, srcdir = srcdir, dstdir = dstdir)
+    tifs <- parallel::parLapply(
+      cl,
+      years,
+      fun = climateMosaicsParallel,
+      climVars = climVars,
+      tile = tile,
+      srcdir = srcdir,
+      dstdir = dstdir
+    )
   } else if (getOption("climateData.parallel.backend") == "future") {
-    tifs <- future.apply::future_lapply(years, FUN = climateMosaicsParallel,
-                                        climVars = climVars, tile = tile, srcdir = srcdir, dstdir = dstdir)
+    tifs <- future.apply::future_lapply(
+      years,
+      FUN = climateMosaicsParallel,
+      climVars = climVars,
+      tile = tile,
+      srcdir = srcdir,
+      dstdir = dstdir
+    )
   } else {
     stopForInvalidBackend()
   }
@@ -370,12 +431,29 @@ buildClimateMosaics <- function(type, tile, climVars, years, gcm = NULL, ssp = N
 #'
 #' @keywords internal
 #' @rdname climateMosaicsParallel
-climateMosaicsNormalsParallel <- function(p, climVars, tile, srcdir, dstdir) {
+climateMosaicsNormalsParallel <- function(
+  p,
+  climVars,
+  tile,
+  srcdir,
+  dstdir,
+  gcm = NULL,
+  ssp = NULL
+) {
+  ## future normals: several scenarios share a tile folder, so select this scenario's period
+  ## folder exactly (named as ClimateNA writes it, e.g. CanESM5_ssp245_2011-2040Y)
+  periodRegexp <- if (is.null(gcm)) {
+    paste0("[^/\\\\]*", p, "[^/\\\\]*$")
+  } else {
+    paste0("(/|\\\\)", .periodFolder("future_normals", p, "Y", gcm, ssp), "$")
+  }
+  scenario <- if (is.null(gcm)) NULL else paste0(gcm, "_ssp", ssp)
   lapply(climVars, function(v) {
     nv <- strsplit(v, "_normal")[[1]]
     srcfiles <- srcdir |>
-      fs::dir_ls(regexp = paste0(tile, "$", collapse = "|"), type = "directory") |>
-      fs::dir_ls(regexp = p, type = "directory") |>
+      ## anchor at the path separator: "6$" alone also matches tile directories 16, 26, ...
+      fs::dir_ls(regexp = paste0("(/|\\\\)", tile, "$", collapse = "|"), type = "directory") |>
+      fs::dir_ls(regexp = periodRegexp, type = "directory") |>
       fs::dir_ls(regexp = paste0("(/|\\\\)", nv, "[.]asc$"), type = "file")
 
     stopifnot(length(srcfiles) > 0)
@@ -383,7 +461,10 @@ climateMosaicsNormalsParallel <- function(p, climVars, tile, srcdir, dstdir) {
     ## vrts must be a single layer, so need to do e.g. monthly climVars by each month
     lapply(unique(basename(srcfiles)), function(mv) {
       mv <- tools::file_path_sans_ext(mv)
-      fname <- paste(mv, basename(basename(srcdir)), p, "t", paste(tile, collapse = "-"), sep = "_")
+      fname <- paste(
+        c(mv, basename(srcdir), scenario, p, "t", paste(tile, collapse = "-")),
+        collapse = "_"
+      )
       dstvrt <- file.path(tempdir(), paste0(fname, ".vrt"))
       dsttif <- file.path(dstdir, paste0(fname, ".tif"))
 
@@ -404,12 +485,22 @@ climateMosaicsNormalsParallel <- function(p, climVars, tile, srcdir, dstdir) {
 #'
 #' @export
 #' @rdname buildClimateMosaics
-buildClimateMosaicsNormals <- function(type, tile, climVars, period, gcm = NULL, ssp = NULL,
-                                       srcdir = NULL, dstdir = NULL, cl = NULL) {
-
+buildClimateMosaicsNormals <- function(
+  type,
+  tile,
+  climVars,
+  period,
+  gcm = NULL,
+  ssp = NULL,
+  srcdir = NULL,
+  dstdir = NULL,
+  cl = NULL
+) {
   if (!all(grepl("_normal$", climVars))) {
-    stop("At least one of 'climVars' is not a climate normal variable; ",
-         "use buildClimateMosaics() for these.")
+    stop(
+      "At least one of 'climVars' is not a climate normal variable; ",
+      "use buildClimateMosaics() for these."
+    )
   }
 
   if (any(is.null(srcdir), is.null(dstdir))) {
@@ -424,19 +515,38 @@ buildClimateMosaicsNormals <- function(type, tile, climVars, period, gcm = NULL,
       ## TODO: use pemisc::optimalClusterNum() to determine cores based on number of periods and tiles
       cores <- min(length(period), parallelly::availableCores(constraints = "connections"))
 
-      cl <- parallelly::makeClusterPSOCK(cores,
-                                         default_packages = c("fs", "sf", "terra"),
-                                         rscript_libs = .libPaths(),
-                                         autoStop = TRUE)
+      cl <- parallelly::makeClusterPSOCK(
+        cores,
+        default_packages = c("fs", "sf", "terra"),
+        rscript_libs = .libPaths(),
+        autoStop = TRUE
+      )
       on.exit(parallel::stopCluster(cl), add = TRUE)
     }
 
     ## don't flatten the out list; want to access list of climate variables per year
-    tifs <- parallel::parLapply(cl, period, fun = climateMosaicsNormalsParallel,
-                                climVars = climVars, tile = tile, srcdir = srcdir, dstdir = dstdir)
+    tifs <- parallel::parLapply(
+      cl,
+      period,
+      fun = climateMosaicsNormalsParallel,
+      climVars = climVars,
+      tile = tile,
+      srcdir = srcdir,
+      dstdir = dstdir,
+      gcm = gcm,
+      ssp = ssp
+    )
   } else if (getOption("climateData.parallel.backend") == "future") {
-    tifs <- future.apply::future_lapply(period, FUN = climateMosaicsNormalsParallel,
-                                        climVars = climVars, tile = tile, srcdir = srcdir, dstdir = dstdir)
+    tifs <- future.apply::future_lapply(
+      period,
+      FUN = climateMosaicsNormalsParallel,
+      climVars = climVars,
+      tile = tile,
+      srcdir = srcdir,
+      dstdir = dstdir,
+      gcm = gcm,
+      ssp = ssp
+    )
   } else {
     stopForInvalidBackend()
   }

@@ -11,3 +11,10 @@
 ^tmp$
 ^[.]?air[.]toml$
 ^\.vscode$
+^CLAUDE\.md$
+^\.claude$
+^_tmp$
+^docker$
+^_pkgdown\.yml$
+^docs$
+^pkgdown$
