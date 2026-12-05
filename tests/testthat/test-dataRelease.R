@@ -99,6 +99,32 @@ test_that(".releaseWrite stores the bucket's base URL", {
 ## data (MAR, no rsds) were used (checked 2026-11-05).
 ## downloads, mosaics and outputs of one data release never mix with another's: with both
 ## resolutions installed, a dstdir used for one must not serve the other's rasters
+## a mosaic that wasn't written is named, with the release's output folder it should be in (the
+## check called file.exists() on a list, so it failed before it could say which)
+test_that("prepClimateLayers names the mosaics it couldn't find", {
+  skip_if_not_installed("withr")
+  d <- withr::local_tempdir("test_missingMosaics_")
+  testthat::local_mocked_bindings(
+    getClimateURLs = function(...) character(0),
+    getClimateTiles = function(...) NULL,
+    .stopIfMissingClimateDirs = function(allDirs) invisible(allDirs),
+    buildClimateMosaics = function(...) {
+      list(MAT = file.path(list(...)$dstdir, "MAT_historical_2020_t_39.tif"))
+    }
+  )
+  vars <- list(
+    MAT = list(
+      vars = "historical_MAT",
+      fun = quote(calcAsIs),
+      .dots = list(historical_years = 2020)
+    )
+  )
+  out <- file.path(d, "out", climateDataRelease()$release_id)
+  run <- function() prepClimateLayers(vars, srcdir = d, dstdir = file.path(d, "out"), tile = 39)
+  expect_error(run(), "MAT_historical_2020_t_39.tif", fixed = TRUE)
+  expect_error(run(), out, fixed = TRUE)
+})
+
 test_that("prepClimateLayers downloads and mosaics in a folder named for the data release", {
   skip_if_not_installed("withr")
   for (res in c("1arcmin", "3arcmin")) {

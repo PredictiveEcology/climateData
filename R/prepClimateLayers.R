@@ -422,14 +422,18 @@ prepClimateLayers <- function(
   tifs_msy <- append(tifs_hist_msy, tifs_futu_msy)
   tifs_nrm <- append(tifs_hist_nrm, tifs_futu_nrm)
   tifs <- append(tifs_msy, tifs_nrm)
-  if (!all(file.exists(unlist(tifs)))) {
+  tifFiles <- unlist(tifs)
+  lost <- tifFiles[!file.exists(tifFiles)]
+  if (length(lost) > 0) {
     stop(
-      "The following mosaic rasters could not be found:\n",
-      paste(basename(tifs[!file.exists(tifs)]), collapse = ", "),
-      ".\n",
-      "Please check that all source data files are present in ",
-      dstdir,
-      "."
+      "These mosaic rasters were not written to ",
+      climatePathOut,
+      ": ",
+      paste(basename(lost), collapse = ", "),
+      ". Check that their archives were downloaded and extracted in ",
+      climatePath,
+      ".",
+      call. = FALSE
     )
   }
 
