@@ -151,12 +151,22 @@ getClimateURLs <- function(
   return(url)
 }
 
-## The MD5 the tile index records for each archive key, named by key.
+## The MD5 the tile index records for each archive key, named by key. Stops naming any key that the
+## index's archives table lacks (a broken index), rather than return NA.
 .archiveMd5 <- function(keys, dbfile = ClimateNA_tiles_sqlite()) {
   db <- sqlite_connect_db(dbfile, readonly = TRUE)
   on.exit(DBI::dbDisconnect(db), add = TRUE)
   a <- DBI::dbGetQuery(db, "SELECT key, md5 FROM archives WHERE key = ?", params = list(keys))
-  stats::setNames(a$md5, a$key)[keys]
+  md5 <- stats::setNames(a$md5, a$key)[keys]
+  if (anyNA(md5)) {
+    stop(
+      paste(keys[is.na(md5)], collapse = ", "),
+      ": not in the archives table of the tile index ",
+      dbfile,
+      call. = FALSE
+    )
+  }
+  md5
 }
 
 #' Download and extract multiple archives per tile (by decade)
@@ -173,8 +183,9 @@ getClimateURLs <- function(
 #'   e.g., `c("historical_CMD_sm", "future_CMD_sp")`.
 #'   If `NULL`, the default, then all files will be extracted.
 #'
-#' @return (invisibly) a list of length `tile`, each holding the extraction messages for that
-#'   tile's archives.
+#' @return (invisibly) a list with one element per tile, of no use: `getClimateTiles()` is called
+#'   for its side effect, the tile's archives downloaded to and extracted in
+#'   `<climatePath>/<tile>`.
 #'
 #' @export
 getClimateTiles <- function(tile, climateURLs, climatePath, needVars = NULL) {

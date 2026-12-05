@@ -4,7 +4,8 @@
   Research Alliance of Canada's object storage. No Google account or `googledrive::drive_auth()`
   is needed, so downloads no longer fail on Google logins or service accounts (#13). Each
   download is checked against the MD5 in the tile index, and downloaded once more if it doesn't
-  match. climateData 2.2.3 and earlier download from Google Drive, which will stop serving the
+  match. A partial download left by an interrupted session is removed by a later one (after a
+  day). climateData 2.2.3 and earlier download from Google Drive, which will stop serving the
   archives.
 - `makeClimateDEM()` downloads its GTOPO30 elevation data from the same bucket, checked against
   its MD5. climateData no longer depends on googledrive.

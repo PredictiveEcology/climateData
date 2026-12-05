@@ -113,6 +113,86 @@ test_that("a bad download is retried once, then stops with both MD5s", {
   expect_identical(list.files(d, all.files = TRUE, no.. = TRUE), character(0))
 })
 
+## a rename that fails (a folder in the way, or a file lock on Windows) must not return a path
+## that holds no zip
+test_that("a download that can't be moved into place stops, naming the file", {
+  skip_if_not_installed("withr")
+  d <- withr::local_tempdir()
+  url <- "https://h/c:b/climateData/r1/historical/MSY/39_MSY_2011.zip"
+  dir.create(file.path(d, basename(url), "x"), recursive = TRUE)
+  full <- withr::local_tempfile()
+  writeLines("zip", full)
+  testthat::local_mocked_bindings(.downloadArchive = function(url, destfile) {
+    file.copy(full, destfile, overwrite = TRUE)
+    invisible(destfile)
+  })
+  expect_error(
+    suppressWarnings(.fetchArchive(url, unname(tools::md5sum(full)), d)),
+    "39_MSY_2011[.]zip"
+  )
+})
+
+## a session killed mid-download (on.exit never runs) leaves its .part file behind; the next fetch
+## of that archive removes those unmodified for a day, never a download still running elsewhere
+test_that("a fetch removes this archive's day-old partial downloads", {
+  skip_if_not_installed("withr")
+  d <- withr::local_tempdir()
+  url <- "https://h/c:b/climateData/r1/historical/MSY/39_MSY_2011.zip"
+  old <- file.path(d, "39_MSY_2011.zip.abc.part")
+  new <- file.path(d, "39_MSY_2011.zip.def.part")
+  other <- file.path(d, "39_MSY_2012.zip.ghi.part")
+  file.create(c(old, new, other))
+  Sys.setFileTime(c(old, other), Sys.time() - 2 * 86400)
+  full <- withr::local_tempfile()
+  writeLines("zip", full)
+  testthat::local_mocked_bindings(.downloadArchive = function(url, destfile) {
+    file.copy(full, destfile, overwrite = TRUE)
+    invisible(destfile)
+  })
+  .fetchArchive(url, unname(tools::md5sum(full)), d)
+  expect_false(file.exists(old))
+  expect_true(file.exists(new))
+  expect_true(file.exists(other))
+})
+
+## an index whose tile table names a key that its archives table lacks is broken: say so, rather
+## than fail later on an NA MD5
+test_that("getClimateURLs stops naming a key with no archives row", {
+  skip_if_not_installed("withr")
+  f <- local_test_index()
+  db <- sqlite_connect_db(f)
+  DBI::dbExecute(db, "DELETE FROM archives WHERE key = ?", params = list(testIndexKeys[["r0"]]))
+  DBI::dbDisconnect(db)
+  testthat::local_mocked_bindings(ClimateNA_tiles_sqlite = function(...) f)
+  expect_error(
+    getClimateURLs("historical", tile = 39, years = 2011:2021, msy = "MSY"),
+    "39_MSY_2021[.]zip.*archives"
+  )
+})
+
+test_that("getClimateTiles extracts nothing when the download stays bad", {
+  skip_if_not_installed("withr")
+  withr::local_options(reproducible.useCache = FALSE)
+  src <- withr::local_tempdir()
+  dir.create(file.path(src, "2011"))
+  writeLines("1", file.path(src, "2011", "MAT.asc"))
+  fixture <- file.path(withr::local_tempdir(), "39_MSY_2011.zip")
+  withr::with_dir(src, utils::zip(fixture, file.path("2011", "MAT.asc"), flags = "-q"))
+  testthat::local_mocked_bindings(.downloadArchive = function(url, destfile) {
+    writeLines("corrupt", destfile)
+    invisible(destfile)
+  })
+  urls <- list(
+    "39" = data.frame(
+      url = paste0("https://h/c:b/", testIndexKeys[["r1"]]),
+      md5 = unname(tools::md5sum(fixture))
+    )
+  )
+  d <- withr::local_tempdir()
+  expect_error(getClimateTiles(39, urls, d, needVars = "historical_MAT"), "doesn't match")
+  expect_identical(list.files(d, recursive = TRUE, all.files = TRUE), character(0))
+})
+
 test_that("getClimateTiles extracts only the requested variables", {
   skip_if_not_installed("withr")
   withr::local_options(reproducible.useCache = FALSE)

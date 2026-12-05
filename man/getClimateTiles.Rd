@@ -20,8 +20,9 @@ e.g., \code{c("historical_CMD_sm", "future_CMD_sp")}.
 If \code{NULL}, the default, then all files will be extracted.}
 }
 \value{
-(invisibly) a list of length \code{tile}, each holding the extraction messages for that
-tile's archives.
+(invisibly) a list with one element per tile, of no use: \code{getClimateTiles()} is called
+for its side effect, the tile's archives downloaded to and extracted in
+\verb{<climatePath>/<tile>}.
 }
 \description{
 Download and extract multiple archives per tile (by decade)
