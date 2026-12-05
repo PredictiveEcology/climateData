@@ -11,6 +11,9 @@
   its MD5. climateData no longer depends on googledrive.
 - `getClimateURLs()` returns, for each tile, a data frame of archive URLs and MD5s instead of
   Google Drive IDs.
+- The tile index stores each archive's object key and path once, in its `archives` table, rather
+  than in every row: it is 20 MB instead of 52 MB. `historical`, `future` and the normals tables
+  are now views with the same columns, read as before through `ClimateNA_sql()`.
 - The tile index names each archive by its object key in the bucket (`key`, replacing `gid`); the
   bucket's URL is in the `release` table (`base_url`) and each archive's MD5 in `archives`.
 - `rewrite_asc()` writes Windows (CRLF) line endings on every platform. On Linux and macOS it

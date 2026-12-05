@@ -9,20 +9,8 @@ testIndexMd5 <- c(r1 = strrep("1", 32), r0 = strrep("0", 32))
 
 local_test_index <- function(env = parent.frame()) {
   f <- file.path(withr::local_tempdir(.local_envir = env), "ClimateNA_tiles.sqlite")
-  x <- ClimateNA_sql(f, "historical")
+  x <- ClimateNA_sql(f, "historical") # the tile table, the archives table and the view
   db <- x$db
-  DBI::dbAppendTable(
-    db,
-    "historical",
-    data.frame(
-      msy = "MSY",
-      year = 2011:2021,
-      tileid = 39L,
-      zipfile = sub("^climateData/r[01]/", "", rep(testIndexKeys, c(10, 1))),
-      key = rep(testIndexKeys, c(10, 1))
-    )
-  )
-  .archivesCreate(db)
   .archivesUpsert(
     db,
     data.frame(
@@ -33,6 +21,17 @@ local_test_index <- function(env = parent.frame()) {
       n_files = 1L,
       size = 1,
       verified = NA_real_
+    )
+  )
+  ids <- DBI::dbGetQuery(db, "SELECT id, key FROM archives")
+  DBI::dbAppendTable(
+    db,
+    "tiles_historical",
+    data.frame(
+      msy = "MSY",
+      year = 2011:2021,
+      tileid = 39L,
+      archive = ids$id[match(rep(testIndexKeys, c(10, 1)), ids$key)]
     )
   )
   .releaseCreate(db)

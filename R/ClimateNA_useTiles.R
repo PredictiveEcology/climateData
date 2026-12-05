@@ -139,6 +139,18 @@ getClimateURLs <- function(
     ssp = ssp
   ) |>
     as.data.table()
+  ## a row whose archive is missing from the archives table (a broken index) has no key
+  lost <- climate_dt[is.na(key)]
+  if (nrow(lost) > 0) {
+    when <- if ("year" %in% names(lost)) lost$year else lost$period
+    stop(
+      "The tile index ",
+      ClimateNA_tiles_sqlite(),
+      " has no archives row for ",
+      paste(unique(paste("tile", lost$tileid, when, lost$msy)), collapse = ", "),
+      call. = FALSE
+    )
+  }
   subsetdt <- climate_dt[, .SD, .SDcols = c("tileid", "key")] |> unique()
   baseUrl <- .indexBaseUrl()
   md5 <- .archiveMd5(unique(subsetdt$key))

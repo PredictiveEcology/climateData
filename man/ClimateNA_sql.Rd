@@ -18,8 +18,12 @@ table is not created). Use for lookups, so that many processes can read one data
 \value{
 named list containing:
 - \code{db}, the database connection;
-- \code{df}, a lazy \code{tbl_dbi} object (see \code{dbplyr}).
+- \code{df}, a lazy \code{tbl_dbi} object of the type's view (see \code{dbplyr}).
 }
 \description{
-Connect to a table of the ClimateNA tile index
+A type's rows are in the table \verb{tiles_<type>}, each referring to its archive (the \code{archives}
+table) by id. The view named for the type gives each row with its archive's \code{zipfile},
+\code{archived}, \code{key} and \code{uploaded} (the archive's \code{verified}), and is what \code{df} reads. With
+\code{readonly = FALSE}, the tables and the view are created when missing; rows are written to
+\verb{tiles_<type>}.
 }

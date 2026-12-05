@@ -155,9 +155,9 @@ test_that("a fetch removes this archive's day-old partial downloads", {
   expect_true(file.exists(other))
 })
 
-## an index whose tile table names a key that its archives table lacks is broken: say so, rather
-## than fail later on an NA MD5
-test_that("getClimateURLs stops naming a key with no archives row", {
+## an index whose tile rows refer to an archive its archives table lacks is broken: say which
+## rows, rather than fail later on an NA key or MD5
+test_that("getClimateURLs stops naming the rows with no archive", {
   skip_if_not_installed("withr")
   f <- local_test_index()
   db <- sqlite_connect_db(f)
@@ -166,7 +166,7 @@ test_that("getClimateURLs stops naming a key with no archives row", {
   testthat::local_mocked_bindings(ClimateNA_tiles_sqlite = function(...) f)
   expect_error(
     getClimateURLs("historical", tile = 39, years = 2011:2021, msy = "MSY"),
-    "39_MSY_2021[.]zip.*archives"
+    "archives.*tile 39 2021 MSY"
   )
 })
 

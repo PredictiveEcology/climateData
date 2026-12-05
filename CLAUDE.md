@@ -93,10 +93,15 @@ serialization cheap. `stopForInvalidBackend()` centralizes the error path.
 
 ### SQLite schema
 
-The index at `inst/extdata/ClimateNA_tiles.sqlite` holds four main tables —
-`historical`, `historical_normals`, `future`, `future_normals`. `key` is the archive's object
-key in the bucket (its URL is `release.base_url` + `/` + `key`); archives are grouped by decade,
-so many rows share a `key`. `sqlite_connect_db()`
+The index at `inst/extdata/ClimateNA_tiles.sqlite` holds four tile tables,
+`tiles_historical`, `tiles_historical_normals`, `tiles_future`, `tiles_future_normals`: one row
+per tile, subset and year or period, referring to its zip in the `archives` table by id
+(`archive`). Archives are grouped by decade, so many rows share one. A view named for each type
+(`historical`, ...) joins them back into the columns readers use (`zipfile`, `archived`, `key`,
+`uploaded`); `ClimateNA_sql()` reads the view, and writers append to `tiles_<type>`. `key` is the
+archive's object key in the bucket (its URL is `release.base_url` + `/` + `key`). Storing the
+paths once per archive, not once per row, keeps the index at 20 MB, from 52 MB.
+`sqlite_connect_db()`
 sets a 60s busy timeout before anything else; lookups (`readonly = TRUE`) open the file
 read-only, and writing connections switch a file to WAL only when they create it. The shipped
 index is left in rollback-journal mode (`build_index()` in `data-raw/pipeline/R/index.R`), so
