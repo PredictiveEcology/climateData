@@ -6,10 +6,11 @@ dbState <- function(f) {
        size = file.size(f), mtime = file.mtime(f), md5 = unname(tools::md5sum(f)))
 }
 
+## ordered by `id`, the tile tables' key (the pipeline's index has no `rowid` column)
 lookup <- function() {
   dbdf <- ClimateNA_sql(ClimateNA_tiles_sqlite(), "historical", readonly = TRUE)
   on.exit(DBI::dbDisconnect(dbdf[["db"]]), add = TRUE)
-  dplyr::collect(dplyr::arrange(dplyr::filter(dbdf[["df"]], tileid <= 20L), rowid))
+  dplyr::collect(dplyr::arrange(dplyr::filter(dbdf[["df"]], tileid <= 20L), id))
 }
 
 test_that("the shipped tile index is not in WAL mode", {
