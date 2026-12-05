@@ -2,7 +2,7 @@
 % Please edit documentation in R/ClimateNA_createTiles.R
 \name{ClimateNA_sql}
 \alias{ClimateNA_sql}
-\title{Connect to ClimateNA tile and checksums database}
+\title{Connect to a table of the ClimateNA tile index}
 \usage{
 ClimateNA_sql(dbfile, type, readonly = FALSE)
 }
@@ -21,5 +21,5 @@ named list containing:
 - \code{df}, a lazy \code{tbl_dbi} object (see \code{dbplyr}).
 }
 \description{
-Connect to ClimateNA tile and checksums database
+Connect to a table of the ClimateNA tile index
 }

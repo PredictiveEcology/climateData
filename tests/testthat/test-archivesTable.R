@@ -41,9 +41,13 @@ test_that("shipped index: one archives row per published zip", {
   skip_if_not("archives" %in% DBI::dbListTables(con), "archives table not yet filled")
   types <- intersect(.allowedClimateTypes, DBI::dbListTables(con))
   keys <- DBI::dbGetQuery(con, paste("SELECT key FROM", types, collapse = " UNION "))$key
-  a <- DBI::dbGetQuery(con, "SELECT key, md5 FROM archives")
+  a <- DBI::dbGetQuery(con, "SELECT key, md5, verified FROM archives")
+  ## NA on both sides would still be set-equal
+  expect_false(anyNA(keys))
+  expect_false(anyNA(a$key))
   expect_setequal(a$key, keys)
   expect_match(a$md5, "^[0-9a-f]{32}$")
+  expect_false(anyNA(a$verified))
   expect_match(.indexBaseUrl(f), "^https://object-arbutus[.]alliancecan[.]ca/")
 })
 

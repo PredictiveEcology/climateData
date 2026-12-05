@@ -112,7 +112,7 @@ sqlite_connect_db <- function(dbfile, readonly = FALSE) {
   return(db)
 }
 
-#' Connect to ClimateNA tile and checksums database
+#' Connect to a table of the ClimateNA tile index
 #'
 #' @template ClimateNA_dbfile
 #'

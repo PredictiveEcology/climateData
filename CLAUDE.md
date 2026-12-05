@@ -123,7 +123,7 @@ discovery. `available()` exposes the allowed years, periods, GCMs, and SSPs.
 
 ## Dependencies worth knowing
 
-- `reproducible` (≥ 2.0.8) — `prepInputs()`, `postProcessTo()`, `Cache()`. Reprojection,
+- `reproducible` (≥ 2.0.8) — `postProcessTo()`, `Cache()`, `checkPath()`. Reprojection,
   masking and caching are delegated here; the archive downloads are not.
 - `SpaDES.tools` comes from the `development` branch (see `Remotes:` in DESCRIPTION); the
   r-universe build picks this up automatically, but plain `install.packages()` will not.
