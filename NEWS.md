@@ -1,4 +1,4 @@
-# climateData (development version)
+# climateData 2.3.0
 
 - The climate archives now download over HTTPS from a public bucket on Arbutus, the Digital
   Research Alliance of Canada's object storage. No Google account or `googledrive::drive_auth()`
