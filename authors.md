@@ -12,7 +12,7 @@
 ## Citation
 
 Source:
-[`DESCRIPTION`](https://github.com/PredictiveEcology/climateData/blob/main/DESCRIPTION)
+[`DESCRIPTION`](https://github.com/PredictiveEcology/climateData/blob/v2.3.0/DESCRIPTION)
 
 Chubaty A, Eddy I, McIntire E (2026). *climateData: Utilities For
 Working With North American Climate Data*. R package version 2.3.0,
