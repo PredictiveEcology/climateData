@@ -23,12 +23,13 @@ test_that("climateDataRelease reads the release table", {
   expect_identical(r$dem_resolution, "3arcmin")
 })
 
-test_that("climateDataRelease reports an index without a release table as pre-3.0.0", {
+## the release table arrived in 2.3.0 (#39); 3.0.0 is the 1 arcmin release
+test_that("climateDataRelease reports an index without a release table as pre-2.3.0", {
   skip_if_not_installed("withr")
   f <- file.path(withr::local_tempdir(), "t.sqlite")
   DBI::dbDisconnect(sqlite_connect_db(f))
   testthat::local_mocked_bindings(ClimateNA_tiles_sqlite = function() f)
-  expect_identical(climateDataRelease()$release_id, "pre-3.0.0")
+  expect_identical(climateDataRelease()$release_id, "pre-2.3.0")
 })
 
 ## canClimateData calls it on every run, in many processes at once: it must read the shipped
