@@ -1,5 +1,28 @@
 # climateData (development version)
 
+- The climate archives now download over HTTPS from a public bucket on Arbutus, the Digital
+  Research Alliance of Canada's object storage. No Google account or `googledrive::drive_auth()`
+  is needed, so downloads no longer fail on Google logins or service accounts (#13). Each
+  download is checked against the MD5 in the tile index, and downloaded once more if it doesn't
+  match. A partial download left by an interrupted session is removed by a later one (after a
+  day). climateData 2.2.3 and earlier download from Google Drive, which will stop serving the
+  archives.
+- `makeClimateDEM()` downloads its GTOPO30 elevation data from the same bucket, checked against
+  its MD5. climateData no longer depends on googledrive.
+- `getClimateURLs()` returns, for each tile, a data frame of archive URLs and MD5s instead of
+  Google Drive IDs.
+- The tile index stores each archive's object key and path once, in its `archives` table, rather
+  than in every row: it is 20 MB instead of 52 MB. `historical`, `future` and the normals tables
+  are now views with the same columns, read as before through `ClimateNA_sql()`.
+- The tile index names each archive by its object key in the bucket (`key`, replacing `gid`); the
+  bucket's URL is in the `release` table (`base_url`) and each archive's MD5 in `archives`.
+- `rewrite_asc()` writes Windows (CRLF) line endings on every platform. On Linux and macOS it
+  wrote LF, which ClimateNA rejects.
+- `ClimateNA_path()` and `checksums_sql()` are removed: only the old Windows build scripts used
+  them. Those scripts (`data-raw/01` to `06`) are replaced by the data pipeline
+  (`data-raw/pipeline/`), which now also builds a new release's DEM tiles and reports settings
+  that differ from `available()`.
+
 - Land cells where ClimateNA writes no values now hold ClimateNA's own values for the nearest land
   cell it covers within 50 km, computed at the empty cell's elevation (in the 3 arcmin release, a
   median of 3.5 km away; 90% within 10 km). ClimateNA's future data miss some coastal cells (e.g.

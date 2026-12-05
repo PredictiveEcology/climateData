@@ -31,8 +31,12 @@ test_that(".archiveExpected names historical, future and normals members", {
 
 test_that(".archiveExpected stops when one zip's index rows disagree", {
   rows <- rbind(rowsH(2013), rowsH(2014, zip = "historical/yearly/39_Y_2020.zip"))
-  rows$gid <- "1aBcDeFgHiJkLmNoPqRsTuVwXyZ012345"
-  expect_error(.archiveExpected(rows, "historical"), rows$gid[1], fixed = TRUE)
+  rows$key <- "climateData/r1/historical/Y/39_Y_2010.zip"
+  expect_error(
+    .archiveExpected(rows, "historical"),
+    paste0("(key ", rows$key[1], ")"),
+    fixed = TRUE
+  )
   expect_snapshot(.archiveExpected(rows, "historical"), error = TRUE)
 })
 
@@ -137,45 +141,4 @@ test_that(".archiveExpected names future normals folders as ClimateNA writes the
   )
   expect_length(e, 50)
   expect_contains(e, "CanESM5_ssp245_2011-2040Y/rsds.asc")
-})
-
-test_that(".archiveIndexGaps finds years the index lacks", {
-  idx <- rowsH(setdiff(available("historical")$years, 2013L))
-  g <- .archiveIndexGaps(idx, "historical")
-  expect_equal(g$year, 2013L)
-  expect_equal(g$tileid, 39L)
-})
-
-test_that(".archiveIndexGaps finds future normals scenarios the index lacks", {
-  av <- available("future_normals")
-  full <- expand.grid(
-    tileid = 39L,
-    msy = "Y",
-    gcm = av$gcms,
-    ssp = av$ssps,
-    period = av$periods,
-    stringsAsFactors = FALSE
-  )
-  idx <- full[!(full$gcm == av$gcms[1] & full$ssp == av$ssps[1]), ]
-  g <- .archiveIndexGaps(idx, "future_normals")
-  expect_equal(nrow(g), length(av$periods))
-  expect_equal(unique(g$gcm), av$gcms[1])
-  expect_equal(unique(g$ssp), av$ssps[1])
-})
-
-test_that(".driveProblems classifies missing, trashed and renamed files", {
-  zips <- data.frame(
-    gid = c("a", "b", "c", "d"),
-    zipfile = paste0("x/", c("a", "b", "c", "d"), ".zip")
-  )
-  meta <- data.frame(
-    id = c("a", "b", "c"),
-    name = c("a.zip", "b.zip", "renamed.zip"),
-    md5 = "m",
-    size = 1,
-    trashed = c(FALSE, TRUE, FALSE)
-  )
-  p <- .driveProblems(zips, meta)
-  expect_equal(p$gid, c("b", "c", "d"))
-  expect_equal(p$problem, c("drive_missing", "name_mismatch", "drive_missing"))
 })

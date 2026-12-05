@@ -9,12 +9,13 @@ climateDataRelease()
 \value{
 a list with \code{release_id} (e.g. \code{"cna-v7.70-3arcmin"}), \code{climatena_version} (the
 ClimateNA release that produced the data) and \code{dem_resolution} (e.g. \code{"3arcmin"}). Indexes
-made before releases were recorded give \code{release_id = "pre-3.0.0"}.
+made before releases were recorded (before climateData 2.3.0) give \code{release_id = "pre-2.3.0"}.
 }
 \description{
 Each climateData release ships a tile index pointing at one release of the ClimateNA
-archives on Google Drive. Use this to tell releases apart, e.g. in the cache key of code that
-caches \code{prepClimateLayers()} results, so a new data release isn't served from an old cache.
+archives in the Arbutus bucket. Use this to tell releases apart, e.g. in the cache key of
+code that caches \code{prepClimateLayers()} results, so a new data release isn't served from an
+old cache.
 }
 \examples{
 climateDataRelease()$release_id

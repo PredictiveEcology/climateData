@@ -4,5 +4,5 @@
       .archiveExpected(rows, "historical")
     Condition
       Error:
-      ! Index rows for one archive (Drive ID 1aBcDeFgHiJkLmNoPqRsTuVwXyZ012345) disagree on zipfile: historical/yearly/39_Y_2010.zip, historical/yearly/39_Y_2020.zip
+      ! Index rows for one archive (key climateData/r1/historical/Y/39_Y_2010.zip) disagree on zipfile: historical/yearly/39_Y_2010.zip, historical/yearly/39_Y_2020.zip
 

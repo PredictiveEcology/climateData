@@ -25,7 +25,8 @@ container_uid <- local$uid
 container_gid <- local$gid
 tile_subset <- local$tiles
 dry_run <- local$dry_run
-## replace a release folder's file in place when its rebuilt zip differs; otherwise that stops
+## replace a key's object in place when its rebuilt zip differs (never one a released index
+## refers to); otherwise that stops
 replace_changed <- isTRUE(local$replace_changed)
 run_timeout <- local$run_timeout %||% 3600 # seconds per ClimateNA run
 ## the previous release's index, whose identical zips are reused rather than uploaded again
@@ -36,10 +37,8 @@ previous_index_path <- local$previous_index %||% "inst/extdata/ClimateNA_tiles.s
 if (!is.null(local$work_dir)) {
   Sys.setenv(CLIMATENA_WORK_DIR = local$work_dir)
 }
-drive_email <- local$drive_email # the Google account whose cached token uploads use
-if (!is.null(drive_email)) {
-  options(gargle_oauth_email = drive_email)
-}
+## the rclone remote, set up on this node with the bucket's EC2 keys, that uploads use
+rclone_remote <- local$rclone_remote %||% "arbutus"
 
 devtools::load_all(".", quiet = TRUE) # the main process uses the checkout too
 
@@ -75,7 +74,7 @@ tar_option_set(
   ## include the load_all()ed climateData, which isn't installed; pipeline_load() loads it
   packages = character(0),
   ## ClimateNA runs go to climatena_controller; uploads to a few local workers on this node,
-  ## where the Drive token is
+  ## where the rclone remote is
   controller = crew::crew_controller_group(
     climatena_controller,
     crew::crew_controller_local(name = "uploads", workers = upload_workers)
@@ -86,6 +85,9 @@ tar_option_set(
   retrieval = "worker"
 )
 tar_source("data-raw/pipeline/R")
+
+## paths reach zip, docker and rclone through the shell unquoted (paths.R)
+pipeline_check_paths(local)
 
 ## one set of targets per archive type
 mapped <- tar_map(
@@ -175,17 +177,19 @@ mapped <- tar_map(
     deployment = "worker"
   ),
 
-  ## each zip as an earlier release's identical file, or a file in the release's Drive folder
-  ## (replaced in place when the zip changed, with replace_changed; otherwise that stops)
+  ## each zip as an earlier release's identical object, or an object under the release's prefix
+  ## in the bucket (replaced in place when the zip changed, with replace_changed, unless a
+  ## released index refers to it; otherwise that stops)
   tar_target(
     uploads,
     upload_zips(
       zips,
       specs,
-      release_folders,
+      bucket,
+      release_id,
       dry_run,
       previous_lookup,
-      drive_email,
+      rclone_remote,
       replace_changed
     ),
     pattern = map(zips, specs),
@@ -202,9 +206,28 @@ list(
   tar_target(climatena_version, cfg[["climatena_version"]]),
   tar_target(dem_resolution, cfg[["dem_resolution"]]),
   tar_target(image, cfg[["image"]]),
-  tar_target(drive_parent, cfg[["drive_parent"]]),
+  ## the bucket the archives go to, and its public URL (an archive's URL is base_url/key)
+  tar_target(bucket, cfg[["bucket"]]),
+  tar_target(base_url, pipeline_s3_base_url(bucket)),
+  tar_target(catalogue_settings, cfg[["catalogue"]]),
   tar_target(climatena_dir, climatena_dir_path),
-  tar_target(dem_dir, dem_dir_path),
+  ## the DEM tiles: the folder _local.R names, or (with none) built from the GTOPO30 mosaic once
+  ## the tile grid rule is shown to give the shipped tiles.gpkg (data-raw/pipeline/R/dem.R)
+  if (pipeline_dem_mode(local)) {
+    list(
+      tar_target(gtopo30, pipeline_gtopo30(out_root, bucket), format = "file", error = "stop"),
+      tar_target(tile_grid, pipeline_tile_grid_check(canada), format = "file", error = "stop"),
+      tar_target(
+        dem_built,
+        pipeline_build_dem(gtopo30, canada, dem_resolution, out_root, tile_grid),
+        format = "file",
+        error = "stop"
+      ),
+      tar_target(dem_dir, dirname(dem_built[1]))
+    )
+  } else {
+    tar_target(dem_dir, dem_dir_path)
+  },
   tar_target(out_root, out_root_path),
   ## the DEM folder's tiles, listed on every run: adding or removing a DEM file changes neither
   ## dem_dir nor the tile subset (an unchanged list rebuilds nothing)
@@ -212,16 +235,26 @@ list(
   ## the DEM files themselves, so what is built from them follows their contents. This and the
   ## other release-wide inputs stop the run when they fail: under error = "null" one failure
   ## would become an error in every branch
-  tar_target(dem_files, pipeline_dem_files(dem_dir, tiles), format = "file", error = "stop"),
+  tar_target(
+    dem_files,
+    pipeline_dem_files(dem_dir, tiles, dem_resolution),
+    format = "file",
+    error = "stop"
+  ),
   ## the cells each tile's zips set to NODATA (no DEM elevation, centre outside Canada; #40),
   ## and its land cells
   tar_target(canada, pipeline_canada(out_root), format = "file"),
   tar_target(tile_masks, pipeline_tile_masks(canada, dem_files), error = "stop"),
-  tar_target(previous_index, previous_index_path, format = "file"),
+  ## none for a resolution's first release: nothing to reuse
+  tar_target(
+    previous_index,
+    if (file.exists(previous_index_path)) previous_index_path else character(0),
+    format = "file"
+  ),
 
   mapped,
 
-  ## all types together, for the Drive folders and the index
+  ## all types together, for the previous-release lookup and the index
   tar_combine(specs_all, mapped[["specs"]], command = c(!!!.x), iteration = "list"),
 
   ## land cells ClimateNA leaves empty, and the nearest land cell it covers for each (checked
@@ -250,11 +283,12 @@ list(
     error = "stop"
   ),
   tar_target(
-    release_folders,
-    pipeline_release_folders(specs_all, release_id, drive_parent, dry_run, out_root)
+    previous_lookup,
+    pipeline_previous_lookup(previous_index, specs_all, out_root, base_url)
   ),
-  tar_target(previous_lookup, pipeline_previous_lookup(previous_index, specs_all, out_root)),
   tar_combine(uploads_all, mapped[["uploads"]], command = rbind(!!!.x)),
+  ## release.yml's years, periods, GCMs and SSPs against available()
+  tar_target(settings_check, pipeline_settings_vs_available(cfg)),
   tar_combine(manifests, mapped[["batch"]], command = c(!!!.x)),
 
   ## the release's ClimateNA_tiles.sqlite
@@ -268,15 +302,27 @@ list(
       release_id,
       climatena_version,
       dem_resolution,
-      fill_points
+      fill_points,
+      base_url
     ),
     format = "file"
   ),
 
-  ## errors, warnings and missing zips, refreshed on every run (empty when all is well)
+  ## the bucket's browsable catalogue, rewritten once per run whose uploads changed (never in a
+  ## dry run). A failure is recorded in the report; the data are fine without it
+  tar_target(catalogue, {
+    uploads_all
+    pipeline_catalogue(index, bucket, rclone_remote, catalogue_settings, dry_run)
+  }),
+
+  ## errors, warnings, missing zips and settings that differ from available(), refreshed on every
+  ## run (empty when all is well); after the catalogue, so its error is in this run's report
   tar_target(
     report,
-    build_report(index, specs_all, uploads_all, out_root),
+    {
+      catalogue
+      build_report(index, specs_all, uploads_all, out_root, settings_check)
+    },
     format = "file",
     cue = tar_cue(mode = "always")
   )

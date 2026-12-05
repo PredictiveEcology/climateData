@@ -123,7 +123,6 @@ extractTimes <- function(climateVarsList, type) {
 #'
 #' @examples
 #' if (require("archive", quietly = TRUE) &&
-#'     require("googledrive", quietly = TRUE) &&
 #'     require("SpaDES.tools", quietly = TRUE) &&
 #'     !isTRUE(as.logical(Sys.getenv("CI", "false")))) {
 #'   dPath <- file.path(tempdir(), "test_prepClimateLayers")
@@ -173,7 +172,7 @@ extractTimes <- function(climateVarsList, type) {
 #'
 #'   climateRasters <- prepClimateLayers(
 #'     climateVarsList = climateVariables,
-#'     srcdir = climatePath,    ## raw inputs, downloaded from Google Drive
+#'     srcdir = climatePath,    ## raw inputs, downloaded from the bucket
 #'     dstdir = climatePathOut, ## intermediate + final outputs
 #'     gcm = GCM,
 #'     ssp = SSP,

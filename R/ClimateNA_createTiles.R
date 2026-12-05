@@ -18,7 +18,10 @@ ClimateNA_tiles_gpkg <- function() {
   system.file("extdata/tiles.gpkg", package = "climateData")
 }
 
-#' Rewrite a `.asc` raster file to use Windows (CR) line-endings
+#' Rewrite a `.asc` raster file to use Windows (CRLF) line-endings
+#'
+#' ClimateNA reads DEM files only with Windows line endings. The file is rewritten with CRLF line
+#' endings on every platform.
 #'
 #' @param f character. path to a `.asc` raster file
 #'
@@ -26,7 +29,14 @@ ClimateNA_tiles_gpkg <- function() {
 #' @importFrom utils write.table
 rewrite_asc <- function(f) {
   readLines(f, warn = FALSE) |>
-    utils::write.table(f, row.names = FALSE, col.names = FALSE, quote = FALSE, append = FALSE)
+    utils::write.table(
+      f,
+      row.names = FALSE,
+      col.names = FALSE,
+      quote = FALSE,
+      append = FALSE,
+      eol = "\r\n"
+    )
 
   return(invisible(NULL))
 }
@@ -38,41 +48,6 @@ rewrite_asc <- function(f) {
 #' @export
 tileID <- function(file) {
   basename(file) |> sub("^can_dem_", "", x = _) |> sub("[.]asc$", "", x = _) |> as.integer()
-}
-
-#' Construct target output paths for ClimateNA data
-#'
-#' @param dataPath character. path to ClimateNA data directory.
-#'
-#' @template ClimateNA_tile
-#'
-#' @template ClimateNA_type
-#'
-#' @template ClimateNA_msy
-#'
-#' @template ClimateNA_gcmssp
-#'
-#' @return character string representing the path to the target output directory
-#'
-#' @export
-ClimateNA_path <- function(dataPath, tile = NULL, type = NULL, msy = NULL, gcm = NULL, ssp = NULL) {
-  stopifnot(type %in% .allowedClimateTypes)
-
-  MSY <- switch(msy, MSY = "all", M = "monthly", S = "seasonal", Y = "yearly")
-  switch(
-    type,
-    historical = file.path(dataPath, "historical", MSY, tile),
-    historical_normals = file.path(dataPath, "historical", "normals", MSY, tile),
-    future = file.path(dataPath, "future", paste0(gcm, "_ssp", ssp), MSY, tile),
-    future_normals = file.path(dataPath, "future", paste0(gcm, "_ssp", ssp), "normals", MSY, tile)
-  ) |>
-    normalizePath(mustWork = FALSE) |>
-    (function(x) {
-      if (!dir.exists(x)) {
-        dir.create(x, recursive = TRUE)
-      }
-      x
-    })()
 }
 
 #' SQLite `file:` URI that opens `dbfile` immutably
@@ -128,7 +103,7 @@ sqlite_connect_db <- function(dbfile, readonly = FALSE) {
     DBI::dbExecute(db, "PRAGMA synchronous = normal")
     if (isTRUE(newDb)) {
       ## WAL allows concurrent writers while building. Switch back to `journal_mode = DELETE` before the
-      ## file is shipped in inst/extdata (see data-raw/06-archive_fingerprints.R): a WAL file creates
+      ## file is shipped in inst/extdata (the pipeline's build_index() does): a WAL file creates
       ## `-wal`/`-shm` files beside it even when only read.
       DBI::dbExecute(db, "PRAGMA journal_mode = WAL")
     }
@@ -137,7 +112,13 @@ sqlite_connect_db <- function(dbfile, readonly = FALSE) {
   return(db)
 }
 
-#' Connect to ClimateNA tile and checksums database
+#' Connect to a table of the ClimateNA tile index
+#'
+#' A type's rows are in the table `tiles_<type>`, each referring to its archive (the `archives`
+#' table) by id. The view named for the type gives each row with its archive's `zipfile`,
+#' `archived`, `key` and `uploaded` (the archive's `verified`), and is what `df` reads. With
+#' `readonly = FALSE`, the tables and the view are created when missing; rows are written to
+#' `tiles_<type>`.
 #'
 #' @template ClimateNA_dbfile
 #'
@@ -148,7 +129,7 @@ sqlite_connect_db <- function(dbfile, readonly = FALSE) {
 #'
 #' @return named list containing:
 #'        - `db`, the database connection;
-#'        - `df`, a lazy `tbl_dbi` object (see `dbplyr`).
+#'        - `df`, a lazy `tbl_dbi` object of the type's view (see `dbplyr`).
 #'
 #' @export
 #' @importFrom DBI dbCreateTable dbExecute dbExistsTable
@@ -165,127 +146,13 @@ ClimateNA_sql <- function(dbfile, type, readonly = FALSE) {
   returned <- FALSE
   on.exit(if (!returned) DBI::dbDisconnect(db), add = TRUE)
 
-  df_template <- switch(
-    type,
-    historical_normals = c(
-      id = "INTEGER PRIMARY KEY AUTOINCREMENT UNIQUE",
-      msy = "CHARACTER", ## one of: 'M', 'S', 'Y', 'MSY'
-      period = "CHARACTER", ## climate period
-      tileid = "INTEGER", ## tile ID
-      created = "DATETIME", ## timestamp of when tile set was created using ClimateNA
-      zipfile = "CHARACTER", ## relative file path
-      archived = "DATETIME", ## timestamp of when tile set archive was created (zipped)
-      gid = "CHARACTER", ## google drive file id; archives built by decade, so there will be dupe gids
-      uploaded = "DATETIME", ## timestamp of when archive uploaded to google drive
-      climatena_version = "CHARACTER" ## ClimateNA version that produced this year/period
-    ),
-    future_normals = c(
-      id = "INTEGER PRIMARY KEY AUTOINCREMENT UNIQUE",
-      gcm = "CHARACTER", ## climate scenario GCM
-      ssp = "CHARACTER", ## climate scenario SSP
-      msy = "CHARACTER", ## one of: 'M', 'S', 'Y', 'MSY'
-      period = "CHARACTER", ## climate period
-      tileid = "INTEGER", ## tile ID
-      created = "DATETIME", ## timestamp of when tile set was created using ClimateNA
-      zipfile = "CHARACTER", ## relative file path
-      archived = "DATETIME", ## timestamp of when tile set archive was created (zipped)
-      gid = "CHARACTER", ## google drive file id; archives built by decade, so there will be dupe gids
-      uploaded = "DATETIME", ## timestamp of when archive uploaded to google drive
-      climatena_version = "CHARACTER" ## ClimateNA version that produced this year/period
-    ),
-    historical = c(
-      id = "INTEGER PRIMARY KEY AUTOINCREMENT UNIQUE",
-      msy = "CHARACTER", ## one of: 'M', 'S', 'Y', 'MSY'
-      year = "INTEGER", ## climate year
-      tileid = "INTEGER", ## tile ID
-      created = "DATETIME", ## timestamp of when tile set was created using ClimateNA
-      zipfile = "CHARACTER", ## relative file path
-      archived = "DATETIME", ## timestamp of when tile set archive was created (zipped)
-      gid = "CHARACTER", ## google drive file id; archives built by decade, so there will be dupe gids
-      uploaded = "DATETIME", ## timestamp of when archive uploaded to google drive
-      climatena_version = "CHARACTER" ## ClimateNA version that produced this year/period
-    ),
-    future = c(
-      id = "INTEGER PRIMARY KEY AUTOINCREMENT UNIQUE",
-      gcm = "CHARACTER", ## climate scenario GCM
-      ssp = "CHARACTER", ## climate scenario SSP
-      msy = "CHARACTER", ## one of: 'M', 'S', 'Y', 'MSY'
-      year = "INTEGER", ## climate year
-      tileid = "INTEGER", ## tile ID
-      created = "DATETIME", ## timestamp of when tile set was created using ClimateNA
-      zipfile = "CHARACTER", ## relative file path
-      archived = "DATETIME", ## timestamp of when tile set archive was created (zipped)
-      gid = "CHARACTER", ## google drive file id; archives built by decade, so there will be dupe gids
-      uploaded = "DATETIME", ## timestamp of when archive uploaded to google drive
-      climatena_version = "CHARACTER" ## ClimateNA version that produced this year/period
-    )
-  )
-
-  tbl <- type
-
-  if (!isTRUE(readonly) && !DBI::dbExistsTable(db, tbl)) {
-    DBI::dbCreateTable(db, tbl, df_template)
+  if (!isTRUE(readonly)) {
+    .tilesCreate(db, type)
   }
 
-  df <- dplyr::tbl(db, tbl)
+  df <- dplyr::tbl(db, type)
 
   returned <- TRUE
-  return(list(db = db, df = df))
-}
-
-#' @export
-#' @rdname ClimateNA_sql
-checksums_sql <- function(dbfile, type) {
-  db <- sqlite_connect_db(dbfile)
-
-  df_template <- switch(
-    type,
-    historical_normals = c(
-      id = "INTEGER PRIMARY KEY AUTOINCREMENT UNIQUE",
-      msy = "CHARACTER", ## one of: 'M', 'S', 'Y', 'MSY'
-      period = "CHARACTER", ## climate period
-      tileid = "INTEGER", ## tile ID
-      filename = "CHARACTER", ## file name
-      filehash = "CHARACTER" ## file hash (checksum)
-    ),
-    future_normals = c(
-      id = "INTEGER PRIMARY KEY AUTOINCREMENT UNIQUE",
-      gcm = "CHARACTER", ## climate scenario GCM
-      ssp = "CHARACTER", ## climate scenario SSP
-      msy = "CHARACTER", ## one of: 'M', 'S', 'Y', 'MSY'
-      period = "CHARACTER", ## climate period
-      tileid = "INTEGER", ## tile ID
-      filename = "CHARACTER", ## file name
-      filehash = "CHARACTER" ## file hash (checksum)
-    ),
-    historical = c(
-      id = "INTEGER PRIMARY KEY AUTOINCREMENT UNIQUE",
-      msy = "CHARACTER", ## one of: 'M', 'S', 'Y', 'MSY'
-      year = "INTEGER", ## climate year
-      tileid = "INTEGER", ## tile ID
-      filename = "CHARACTER", ## file name
-      filehash = "CHARACTER" ## file hash (checksum)
-    ),
-    future = c(
-      id = "INTEGER PRIMARY KEY AUTOINCREMENT UNIQUE",
-      gcm = "CHARACTER", ## climate scenario GCM
-      ssp = "CHARACTER", ## climate scenario SSP
-      msy = "CHARACTER", ## one of: 'M', 'S', 'Y', 'MSY'
-      year = "INTEGER", ## climate year
-      tileid = "INTEGER", ## tile ID
-      filename = "CHARACTER", ## file name
-      filehash = "CHARACTER" ## file hash (checksum)
-    )
-  )
-
-  tbl <- paste0("checksums_", type)
-
-  if (!DBI::dbExistsTable(db, tbl)) {
-    DBI::dbCreateTable(db, tbl, df_template)
-  }
-
-  df <- dplyr::tbl(db, tbl)
-
   return(list(db = db, df = df))
 }
 
@@ -298,6 +165,7 @@ checksums_sql <- function(dbfile, type) {
       release_id        TEXT NOT NULL,  -- e.g. cna-v7.70-3arcmin
       climatena_version TEXT NOT NULL,  -- ClimateNA release that produced the data
       dem_resolution    TEXT NOT NULL,  -- e.g. 3arcmin, 1arcmin
+      base_url          TEXT NOT NULL,  -- the bucket's URL; an archive's URL is base_url/key
       created           REAL NOT NULL   -- epoch seconds
     )"
   )
@@ -305,14 +173,18 @@ checksums_sql <- function(dbfile, type) {
 }
 
 .releaseWrite <- function(db, df) {
+  cols <- c("release_id", "climatena_version", "dem_resolution", "base_url", "created")
   DBI::dbExecute(db, "DELETE FROM release")
   DBI::dbExecute(
     db,
-    "INSERT INTO release (release_id, climatena_version, dem_resolution, created) VALUES (?, ?, ?, ?)",
-    params = unname(as.list(df[
-      1,
-      c("release_id", "climatena_version", "dem_resolution", "created")
-    ]))
+    paste0(
+      "INSERT INTO release (",
+      paste(cols, collapse = ", "),
+      ") VALUES (",
+      paste(rep("?", length(cols)), collapse = ", "),
+      ")"
+    ),
+    params = unname(as.list(df[1, cols]))
   )
   invisible(db)
 }
@@ -375,33 +247,98 @@ checksums_sql <- function(dbfile, type) {
   invisible(db)
 }
 
-## One fingerprint per published zip (see data-raw/06-archive_fingerprints.R).
+## One fingerprint per published zip, written by the pipeline (build_index() in
+## data-raw/pipeline/R/index.R); the tile tables refer to it by id.
 ## Written with explicit SQL types: dplyr::rows_*() would remap them.
-.archivesColumns <- c("gid", "type", "zipfile", "md5", "n_files", "size", "verified")
+.archivesColumns <- c("key", "type", "zipfile", "md5", "n_files", "size", "archived", "verified")
 
 .archivesCreate <- function(db) {
   DBI::dbExecute(
     db,
     "CREATE TABLE IF NOT EXISTS archives (
-      gid      TEXT PRIMARY KEY,  -- Google Drive file ID
-      type     TEXT NOT NULL,     -- historical | historical_normals | future
-      zipfile  TEXT NOT NULL,     -- path relative to the ClimateNA data root
-      md5      TEXT NOT NULL,     -- Drive md5Checksum of the published file
-      n_files  INTEGER NOT NULL,  -- members in the zip (directory entries excluded)
-      size     REAL NOT NULL,     -- bytes
-      verified REAL               -- epoch seconds when it last passed the check; NULL if never
+      id       INTEGER PRIMARY KEY, -- what the tile tables' archive column refers to
+      key      TEXT UNIQUE,         -- object key (see release.base_url); NULL in a dry run
+      type     TEXT NOT NULL,       -- historical | historical_normals | future | future_normals
+      zipfile  TEXT NOT NULL,       -- path below the release, e.g. historical/MSY/39_MSY_2020.zip
+      md5      TEXT NOT NULL,       -- MD5 of the zip (the object's ETag)
+      n_files  INTEGER NOT NULL,    -- members in the zip (directory entries excluded)
+      size     REAL NOT NULL,       -- bytes
+      archived REAL,                -- when the zip was cut (its modification time, epoch s)
+      verified REAL                 -- upload time (epoch s), MD5 and size checked; NULL: dry run
     )"
   )
   invisible(db)
 }
 
+## Insert `df`'s rows, or update the row with the same key in place (keeping its id, which the
+## tile tables refer to). `archived` and `verified` may be left out (NULL).
 .archivesUpsert <- function(db, df) {
+  for (k in c("archived", "verified")) {
+    if (!k %in% names(df)) {
+      df[[k]] <- rep(NA_real_, nrow(df))
+    }
+  }
+  update <- setdiff(.archivesColumns, "key")
   sql <- paste0(
-    "INSERT OR REPLACE INTO archives (",
+    "INSERT INTO archives (",
     paste(.archivesColumns, collapse = ", "),
     ") VALUES (",
     paste(rep("?", length(.archivesColumns)), collapse = ", "),
-    ")"
+    ") ON CONFLICT (key) DO UPDATE SET ",
+    paste0(update, " = excluded.", update, collapse = ", ")
   )
   DBI::dbExecute(db, sql, params = unname(as.list(df[.archivesColumns]))) |> as.integer()
+}
+
+## A tile table's columns (tiles_<type>): one row per tile, subset (msy) and year or period, which
+## refers to its archive (archives.id); archives are per decade, so many rows share one.
+.tilesColumns <- function(type) {
+  c(
+    id = "INTEGER PRIMARY KEY AUTOINCREMENT UNIQUE",
+    if (startsWith(type, "future")) c(gcm = "CHARACTER", ssp = "CHARACTER"), ## the scenario
+    msy = "CHARACTER", ## one of: 'M', 'S', 'Y', 'MSY'
+    if (endsWith(type, "_normals")) c(period = "CHARACTER") else c(year = "INTEGER"),
+    tileid = "INTEGER", ## tile ID
+    created = "DATETIME", ## when ClimateNA produced this year or period
+    climatena_version = "CHARACTER", ## the ClimateNA version that produced it
+    archive = "INTEGER" ## archives.id
+  )
+}
+
+## Create the tile table tiles_<type>, the archives table, and the readers' view named for the type:
+## each row with its archive's path (zipfile), time (archived), object key (key; see
+## release.base_url) and upload time (uploaded, the archive's verified), the columns the tile
+## tables held themselves before the index was normalized (in climateData 2.3.0, a third the size).
+.tilesCreate <- function(db, type) {
+  if (!isTRUE(type %in% .allowedClimateTypes)) {
+    stop("type must be one of ", paste(.allowedClimateTypes, collapse = ", "), call. = FALSE)
+  }
+  .archivesCreate(db)
+  tiles <- paste0("tiles_", type)
+  cols <- .tilesColumns(type)
+  if (!DBI::dbExistsTable(db, tiles)) {
+    DBI::dbCreateTable(db, tiles, cols)
+  }
+  own <- setdiff(names(cols), c("created", "climatena_version", "archive"))
+  select <- c(
+    paste0("t.", c(own, "created")),
+    "a.zipfile",
+    "a.archived",
+    "a.key",
+    "a.verified AS uploaded",
+    "t.climatena_version"
+  )
+  DBI::dbExecute(
+    db,
+    paste0(
+      "CREATE VIEW IF NOT EXISTS ",
+      type,
+      " AS SELECT ",
+      paste(select, collapse = ", "),
+      " FROM ",
+      tiles,
+      " t LEFT JOIN archives a ON a.id = t.archive"
+    )
+  )
+  invisible(db)
 }

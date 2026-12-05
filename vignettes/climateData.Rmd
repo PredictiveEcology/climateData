@@ -16,17 +16,16 @@ climateData gives you [ClimateNA](https://climatena.ca/) climate rasters for a s
 - future years from 2011 to 2100, for several climate models (GCMs) and emissions scenarios (SSPs);
 - 30-year climate normals, historical and future.
 
-The data are prepared in advance as tiles and stored on Google Drive. climateData downloads only the tiles that cover your study area, then gives you rasters cropped, projected and resampled to match a raster of your own.
+The data are prepared in advance as tiles and stored in a public bucket on Arbutus, the Digital Research Alliance of Canada's object storage. climateData downloads only the tiles that cover your study area, checks each download against the checksum in its tile index, then gives you rasters cropped, projected and resampled to match a raster of your own.
 
 The `canClimateData` SpaDES module uses the same functions, so what follows also explains the `climateVariables` it takes.
 
 ## Before you start
 
-The archives are downloaded with the googledrive package, so you need a Google account:
+The archives are public and downloaded over HTTPS, so no account or login is needed:
 
 ```{r, eval = FALSE}
 install.packages("climateData", repos = c("https://predictiveecology.r-universe.dev", getOption("repos")))
-googledrive::drive_auth() # once per session (or cache a token)
 ```
 
 ## What is available

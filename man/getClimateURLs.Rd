@@ -28,7 +28,8 @@ one of 'historical', 'future', 'historical_normals', or 'future_normals'.}
 \item{ssp}{integer. one of the available SSPs in ClimateNA (e.g., \code{370} or \code{585})}
 }
 \value{
-list of Google Drive ids, with names corresponding the tile ids.
+list of data frames, one per tile (named by tile id), with one row per archive:
+\code{url}, the archive's public URL, and \code{md5}, its MD5 checksum as recorded in the tile index.
 }
 \description{
 Look up the URLs for a set of climate tiles

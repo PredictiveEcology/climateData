@@ -11,6 +11,7 @@ test_that("climateDataRelease reads the release table", {
       release_id = "cna-v7.70-3arcmin",
       climatena_version = "7.70",
       dem_resolution = "3arcmin",
+      base_url = "https://h/c:b",
       created = 1.7e9
     )
   )
@@ -22,12 +23,13 @@ test_that("climateDataRelease reads the release table", {
   expect_identical(r$dem_resolution, "3arcmin")
 })
 
-test_that("climateDataRelease reports an index without a release table as pre-3.0.0", {
+## the release table arrived in 2.3.0 (#39); 3.0.0 is the 1 arcmin release
+test_that("climateDataRelease reports an index without a release table as pre-2.3.0", {
   skip_if_not_installed("withr")
   f <- file.path(withr::local_tempdir(), "t.sqlite")
   DBI::dbDisconnect(sqlite_connect_db(f))
   testthat::local_mocked_bindings(ClimateNA_tiles_sqlite = function() f)
-  expect_identical(climateDataRelease()$release_id, "pre-3.0.0")
+  expect_identical(climateDataRelease()$release_id, "pre-2.3.0")
 })
 
 ## canClimateData calls it on every run, in many processes at once: it must read the shipped
@@ -63,12 +65,33 @@ test_that(".releaseWrite keeps a single row", {
     release_id = "a",
     climatena_version = "7.70",
     dem_resolution = "3arcmin",
+    base_url = "https://h/c:b",
     created = 1
   )
   .releaseWrite(db, row)
   row$release_id <- "b"
   .releaseWrite(db, row)
   expect_identical(DBI::dbGetQuery(db, "SELECT release_id FROM release")$release_id, "b")
+})
+
+## an archive's URL is the bucket's base URL plus its key: stored once, so a move of the bucket
+## changes one value
+test_that(".releaseWrite stores the bucket's base URL", {
+  skip_if_not_installed("withr")
+  db <- sqlite_connect_db(file.path(withr::local_tempdir(), "t.sqlite"))
+  withr::defer(DBI::dbDisconnect(db))
+  .releaseCreate(db)
+  .releaseWrite(
+    db,
+    data.frame(
+      release_id = "a",
+      climatena_version = "7.70",
+      dem_resolution = "3arcmin",
+      base_url = "https://h/c:b",
+      created = 1
+    )
+  )
+  expect_identical(DBI::dbGetQuery(db, "SELECT base_url FROM release")$base_url, "https://h/c:b")
 })
 
 ## A new release's zips keep the old names. In a srcdir filled from the old index, reproducible
