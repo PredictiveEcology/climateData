@@ -32,5 +32,6 @@ list of data frames, one per tile (named by tile id), with one row per archive:
 \code{url}, the archive's public URL, and \code{md5}, its MD5 checksum as recorded in the tile index.
 }
 \description{
-Look up the URLs for a set of climate tiles
+Reads the tile index of the data release that \code{options(climateData.resolution)} selects (see
+\code{\link[=ClimateNA_tiles_sqlite]{ClimateNA_tiles_sqlite()}}).
 }

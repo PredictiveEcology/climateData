@@ -68,9 +68,13 @@ used to tag \code{Cache} entries.}
 }
 \description{
 Archives are downloaded and extracted to a subfolder of \code{srcdir} named for the data release
-(\code{climateDataRelease()$release_id}, e.g. \verb{cna-v7.70-3arcmin}). A new release's archives keep
-the earlier names, so they would otherwise not replace files already in \code{srcdir}. Folders
-from earlier releases are not used again and can be deleted.
+(\code{climateDataRelease()$release_id}, e.g. \verb{cna-v7.70-1arcmin}), and the rasters are written to
+the subfolder of \code{dstdir} of the same name. A new release's archives keep the earlier names,
+and the 1 and 3 arcmin releases' files have the same names, so they would otherwise not
+replace files already there. Folders from earlier releases are not used again and can be
+deleted. \code{options(climateData.resolution)} chooses the release (see \code{\link[=ClimateNA_tiles_sqlite]{ClimateNA_tiles_sqlite()}});
+set it in the R process that calls \code{prepClimateLayers()}, as a new process (e.g. a targets
+worker) starts with the default, 1 arcmin.
 }
 \examples{
 if (require("archive", quietly = TRUE) &&

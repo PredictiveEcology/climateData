@@ -15,8 +15,9 @@ latestHistoricalYear(tile = NULL, msy = "MSY")
 integer
 }
 \description{
-The last year for which the bundled tile index lists historical climate data for every
-requested tile. ClimateNA's annual releases are processed into tiles separately, so this is
+The last year for which the tile index of the data release in use (see
+\code{\link[=ClimateNA_tiles_sqlite]{ClimateNA_tiles_sqlite()}}) lists historical climate data for every requested tile.
+ClimateNA's annual releases are processed into tiles separately, so this is
 the latest year that \code{prepClimateLayers()} can fetch, which can be earlier than the latest
 year ClimateNA itself has published. It needs no network access.
 }

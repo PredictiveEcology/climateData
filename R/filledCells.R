@@ -2,8 +2,9 @@
 #'
 #' ClimateNA writes no values at some land cells: its future climate data miss some coastal
 #' cells, and a few cells get no values at all. In the archives, each such cell holds
-#' ClimateNA's values for the nearest land cell it covers (a median of about 5 km away),
-#' computed at the empty cell's own elevation. `filledCells()` lists those cells, so they can be
+#' ClimateNA's values for the nearest land cell it covers (a median of about 2 km away at 1
+#' arcmin, 3.5 km at 3 arcmin), computed at the empty cell's own elevation. `filledCells()` lists
+#' those cells in the data release in use (see [ClimateNA_tiles_sqlite()]), so they can be
 #' mapped, or masked out of an analysis.
 #'
 #' `class` says which archives a cell was filled in: `"historical"` (historical years and
