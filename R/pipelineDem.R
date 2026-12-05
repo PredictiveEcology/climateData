@@ -31,6 +31,11 @@
   if (!"cellsize" %in% names(h)) {
     fail("cells must be square (one cellsize, not dx and dy)")
   }
+  for (k in list("ncols", "nrows", c("xllcorner", "xllcenter"), c("yllcorner", "yllcenter"))) {
+    if (!any(k %in% names(h)) || is.na(h[[intersect(k, names(h))[1]]])) {
+      fail("its header has no ", paste(k, collapse = " or "), " line")
+    }
+  }
   cs <- h[["cellsize"]]
   if (is.na(cs) || abs(cs - resolutionDeg) > 1e-9) {
     fail("cell size ", cs, " degrees, but the release's resolution is ", resolutionDeg)
