@@ -112,11 +112,14 @@ build_index <- function(
   path
 }
 
-## Write <outRoot>/report.csv: every error and warning targets has recorded, and every subset zip
-## that is missing from the uploads (its batch, zip or upload failed), with `settings` and `notes`
-## rows. Empty when all is well.
-build_report <- function(index, specs, uploads, outRoot, settings = NULL, notes = NULL) {
-  meta <- targets::tar_meta(fields = c("error", "warnings"), store = targets::tar_path_store())
+## Write <outRoot>/report.csv: every error and warning targets has recorded for the pipeline's
+## current targets, and every subset zip that is missing from the uploads (its batch, zip or upload
+## failed), with `settings` rows. Empty when all is well.
+build_report <- function(index, specs, uploads, outRoot, settings = NULL) {
+  meta <- pipeline_current_meta(targets::tar_meta(
+    fields = c("type", "children", "error", "warnings"),
+    store = targets::tar_path_store()
+  ))
   problems <- rbind(
     data.frame(target = meta$name, kind = "error", message = meta$error)[!is.na(meta$error), ],
     data.frame(target = meta$name, kind = "warning", message = meta$warnings)[
@@ -131,11 +134,19 @@ build_report <- function(index, specs, uploads, outRoot, settings = NULL, notes 
     }
     data.frame(target = spec$id, kind = "incomplete", message = paste("not uploaded:", rel))
   })
-  ## `settings`: pipeline_settings_vs_available(); `notes`: pipeline_zip_notes(), all batches
-  problems <- do.call(rbind, c(list(problems), missing, list(settings, notes)))
+  ## `settings`: pipeline_settings_vs_available()
+  problems <- do.call(rbind, c(list(problems), missing, list(settings)))
   out <- file.path(outRoot, "report.csv")
   utils::write.csv(problems, out, row.names = FALSE)
   out
+}
+
+## The rows of `meta` (tar_meta(), with type and children) for targets the pipeline still has: a
+## branch counts only while its pattern lists it. A branch the pipeline no longer makes (e.g. a
+## tile dropped from the release) keeps its last error in the store until tar_prune().
+pipeline_current_meta <- function(meta) {
+  current <- unlist(meta$children[meta$type %in% "pattern"])
+  meta[!(meta$type %in% "branch") | meta$name %in% current, , drop = FALSE]
 }
 
 ## release.yml's years, periods, GCMs and SSPs for each type it builds, against available() (what

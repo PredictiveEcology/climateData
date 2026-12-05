@@ -18,11 +18,13 @@ pipeline_boundary_sf <- function(canadaFile) {
   sf::st_transform(sf::st_as_sf(x), 4326)
 }
 
-## The GTOPO30 Canada mosaic, from the bucket into <out_root>/dem-src/; returns the GeoTIFF.
-pipeline_gtopo30 <- function(outRoot) {
+## The GTOPO30 Canada mosaic, from the release's bucket (`bucket`, release.yml's) into
+## <out_root>/dem-src/; returns the GeoTIFF.
+pipeline_gtopo30 <- function(outRoot, bucket) {
   dir <- file.path(outRoot, "dem-src")
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
-  .gtopo30Canada(dir)
+  url <- paste(pipeline_s3_base_url(bucket), bucket$prefix, "dem", "gtopo30Canada.zip", sep = "/")
+  .gtopo30Canada(dir, url = url)
   file.path(dir, "gtopo30Canada.tif")
 }
 

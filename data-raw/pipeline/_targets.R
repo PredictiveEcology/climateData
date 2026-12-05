@@ -86,6 +86,9 @@ tar_option_set(
 )
 tar_source("data-raw/pipeline/R")
 
+## paths reach zip, docker and rclone through the shell unquoted (paths.R)
+pipeline_check_paths(local)
+
 ## one set of targets per archive type
 mapped <- tar_map(
   values = data.frame(type = unlist(cfg$types)),
@@ -174,15 +177,6 @@ mapped <- tar_map(
     deployment = "worker"
   ),
 
-  ## unexpected files in the batch's zips: the zips are complete, so these are notes in
-  ## the report rather than errors
-  tar_target(
-    zip_notes,
-    pipeline_zip_notes(zips, specs),
-    pattern = map(zips, specs),
-    deployment = "worker"
-  ),
-
   ## each zip as an earlier release's identical object, or an object under the release's prefix
   ## in the bucket (replaced in place when the zip changed, with replace_changed, unless a
   ## released index refers to it; otherwise that stops)
@@ -221,7 +215,7 @@ list(
   ## the tile grid rule is shown to give the shipped tiles.gpkg (data-raw/pipeline/R/dem.R)
   if (pipeline_dem_mode(local)) {
     list(
-      tar_target(gtopo30, pipeline_gtopo30(out_root), format = "file", error = "stop"),
+      tar_target(gtopo30, pipeline_gtopo30(out_root, bucket), format = "file", error = "stop"),
       tar_target(tile_grid, pipeline_tile_grid_check(canada), format = "file", error = "stop"),
       tar_target(
         dem_built,
@@ -293,7 +287,6 @@ list(
     pipeline_previous_lookup(previous_index, specs_all, out_root, base_url)
   ),
   tar_combine(uploads_all, mapped[["uploads"]], command = rbind(!!!.x)),
-  tar_combine(notes_all, mapped[["zip_notes"]], command = rbind(!!!.x)),
   ## release.yml's years, periods, GCMs and SSPs against available()
   tar_target(settings_check, pipeline_settings_vs_available(cfg)),
   tar_combine(manifests, mapped[["batch"]], command = c(!!!.x)),
@@ -322,14 +315,13 @@ list(
     pipeline_catalogue(index, bucket, rclone_remote, catalogue_settings, dry_run)
   }),
 
-  ## errors, warnings, missing zips, settings that differ from available() and notes on the zips,
-  ## refreshed on every run (empty when all is well); after the catalogue, so its error is in this
-  ## run's report
+  ## errors, warnings, missing zips and settings that differ from available(), refreshed on every
+  ## run (empty when all is well); after the catalogue, so its error is in this run's report
   tar_target(
     report,
     {
       catalogue
-      build_report(index, specs_all, uploads_all, out_root, settings_check, notes_all)
+      build_report(index, specs_all, uploads_all, out_root, settings_check)
     },
     format = "file",
     cue = tar_cue(mode = "always")
