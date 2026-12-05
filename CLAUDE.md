@@ -96,14 +96,18 @@ serialization cheap. `stopForInvalidBackend()` centralizes the error path.
 Each data release has its own index: `inst/extdata/ClimateNA_tiles_1arcmin.sqlite` and
 `ClimateNA_tiles_3arcmin.sqlite`. `ClimateNA_tiles_sqlite()` returns the one
 `options(climateData.resolution)` names (`"1arcmin"` by default, set in `.onLoad()`). Each holds
-four main tables — `historical`, `historical_normals`, `future`, `future_normals`. `key` is the
-archive's object key in the bucket (its URL is `release.base_url` + `/` + `key`); archives are
-grouped by decade, so many rows share a `key`. `sqlite_connect_db()` opens lookups
-(`readonly = TRUE`) with SQLite's `immutable=1` (no locks, nothing written beside the file);
-writing connections set a 60s busy timeout first and switch a file to WAL only when they create
-it. The shipped indexes are left in rollback-journal mode (`build_index()` in
-`data-raw/pipeline/R/index.R`), so read-only lookups work from a library folder the user cannot
-write to.
+four tile tables, `tiles_historical`, `tiles_historical_normals`, `tiles_future`,
+`tiles_future_normals`: one row per tile, subset and year or period, referring to its zip in the
+`archives` table by id (`archive`). Archives are grouped by decade, so many rows share one. A view
+named for each type (`historical`, ...) joins them back into the columns readers use (`zipfile`,
+`archived`, `key`, `uploaded`); `ClimateNA_sql()` reads the view, and writers append to
+`tiles_<type>`. `key` is the archive's object key in the bucket (its URL is `release.base_url` +
+`/` + `key`). Storing the paths once per archive, not once per row, keeps each index at about
+20 MB, from 52 MB. `sqlite_connect_db()` opens lookups (`readonly = TRUE`) with SQLite's
+`immutable=1` (no locks, nothing written beside the file); writing connections set a 60s busy
+timeout first and switch a file to WAL only when they create it. The shipped indexes are left in
+rollback-journal mode (`build_index()` in `data-raw/pipeline/R/index.R`), so read-only lookups work
+from a library folder the user cannot write to.
 
 Indexes from before climateData 2.3.0 may hold `checksums_<type>` tables, written by the
 Windows-era build scripts (removed in 2.3.0); the pipeline's index has none. Don't assume they
@@ -126,7 +130,7 @@ discovery. `available()` exposes the allowed years, periods, GCMs, and SSPs.
 
 ## Dependencies worth knowing
 
-- `reproducible` (≥ 2.0.8) — `prepInputs()`, `postProcessTo()`, `Cache()`. Reprojection,
+- `reproducible` (≥ 2.0.8) — `postProcessTo()`, `Cache()`, `checkPath()`. Reprojection,
   masking and caching are delegated here; the archive downloads are not.
 - `SpaDES.tools` comes from the `development` branch (see `Remotes:` in DESCRIPTION); the
   r-universe build picks this up automatically, but plain `install.packages()` will not.

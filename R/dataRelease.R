@@ -8,7 +8,7 @@
 #'
 #' @return a list with `release_id` (e.g. `"cna-v7.70-1arcmin"`), `climatena_version` (the
 #'   ClimateNA release that produced the data) and `dem_resolution` (e.g. `"1arcmin"`). Indexes
-#'   made before releases were recorded give `release_id = "pre-3.0.0"`.
+#'   made before releases were recorded (before climateData 2.3.0) give `release_id = "pre-2.3.0"`.
 #'
 #' @export
 #' @examples
@@ -20,7 +20,7 @@ climateDataRelease <- function() {
 
   if (!DBI::dbExistsTable(db, "release")) {
     return(list(
-      release_id = "pre-3.0.0",
+      release_id = "pre-2.3.0",
       climatena_version = NA_character_,
       dem_resolution = "3arcmin"
     ))

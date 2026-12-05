@@ -24,6 +24,21 @@ square <- function(x0, y0, x1, y1) {
   sf::st_polygon(list(rbind(c(x0, y0), c(x1, y0), c(x1, y1), c(x0, y1), c(x0, y0))))
 }
 
+## the release's own bucket, not the one the checkout's shipped index names
+test_that("the pipeline fetches GTOPO30 from the release's bucket", {
+  skip_if_not_installed("withr")
+  e <- demEnv()
+  sys.source(test_path("..", "..", "data-raw", "pipeline", "R", "upload_s3.R"), envir = e)
+  got <- NULL
+  e$.gtopo30Canada <- function(destinationPath, url, ...) {
+    got <<- url
+    invisible(destinationPath)
+  }
+  bucket <- list(endpoint = "https://e", container = "p:b", prefix = "pre")
+  e$pipeline_gtopo30(withr::local_tempdir(), bucket)
+  expect_identical(got, "https://e/p:b/pre/dem/gtopo30Canada.zip")
+})
+
 test_that("the DEM tiles are built when _local.R names no DEM folder", {
   e <- demEnv()
   expect_true(e$pipeline_dem_mode(list(out_root = "x")))

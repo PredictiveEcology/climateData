@@ -83,6 +83,23 @@ test_that("build_index writes object keys and the bucket's base URL", {
   expect_identical(a$n_files, 2L)
 })
 
+## each row refers to its archive by id; the zip's time and upload time are the archive's, and the
+## view gives them per row as the tile tables did
+test_that("build_index refers each row to its archive by id", {
+  path <- indexFixture(indexUploads)
+  db <- DBI::dbConnect(RSQLite::SQLite(), path)
+  withr::defer(DBI::dbDisconnect(db))
+  a <- DBI::dbGetQuery(db, "SELECT id, zipfile, archived, verified FROM archives")
+  base <- DBI::dbGetQuery(db, "SELECT archive FROM tiles_historical")
+  expect_identical(unique(base$archive), a$id)
+  zip <- file.path(dirname(path), "zips", a$zipfile)
+  expect_equal(a$archived, as.numeric(file.mtime(zip)))
+  v <- DBI::dbGetQuery(db, "SELECT zipfile, archived, uploaded FROM historical")
+  expect_identical(unique(v$zipfile), indexUploads$zipfile)
+  expect_equal(unique(v$archived), a$archived)
+  expect_equal(unique(v$uploaded), indexUploads$uploaded)
+})
+
 test_that("an upload missing from the uploads leaves its zip out of the index", {
   path <- indexFixture(indexUploads)
   db <- DBI::dbConnect(RSQLite::SQLite(), path)

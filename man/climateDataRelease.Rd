@@ -9,7 +9,7 @@ climateDataRelease()
 \value{
 a list with \code{release_id} (e.g. \code{"cna-v7.70-1arcmin"}), \code{climatena_version} (the
 ClimateNA release that produced the data) and \code{dem_resolution} (e.g. \code{"1arcmin"}). Indexes
-made before releases were recorded give \code{release_id = "pre-3.0.0"}.
+made before releases were recorded (before climateData 2.3.0) give \code{release_id = "pre-2.3.0"}.
 }
 \description{
 climateData ships one tile index per data release of the ClimateNA archives in the Arbutus

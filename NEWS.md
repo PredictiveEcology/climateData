@@ -19,12 +19,16 @@
   Research Alliance of Canada's object storage. No Google account or `googledrive::drive_auth()`
   is needed, so downloads no longer fail on Google logins or service accounts (#13). Each
   download is checked against the MD5 in the tile index, and downloaded once more if it doesn't
-  match. climateData 2.2.3 and earlier download from Google Drive, which will stop serving the
+  match. A partial download left by an interrupted session is removed by a later one (after a
+  day). climateData 2.2.3 and earlier download from Google Drive, which will stop serving the
   archives.
 - `makeClimateDEM()` downloads its GTOPO30 elevation data from the same bucket, checked against
   its MD5. climateData no longer depends on googledrive.
 - `getClimateURLs()` returns, for each tile, a data frame of archive URLs and MD5s instead of
   Google Drive IDs.
+- The tile index stores each archive's object key and path once, in its `archives` table, rather
+  than in every row: it is 20 MB instead of 52 MB. `historical`, `future` and the normals tables
+  are now views with the same columns, read as before through `ClimateNA_sql()`.
 - The tile index names each archive by its object key in the bucket (`key`, replacing `gid`); the
   bucket's URL is in the `release` table (`base_url`) and each archive's MD5 in `archives`.
 - `rewrite_asc()` writes Windows (CRLF) line endings on every platform. On Linux and macOS it

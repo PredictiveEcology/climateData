@@ -1,8 +1,7 @@
-## What report.csv adds beyond errors and missing zips (data-raw/pipeline/R/index.R, zips.R):
-## - release.yml's years, periods, GCMs and SSPs against available(), the package's list of what
-##   users can request (they were the old scripts' only source; 2.2.3 shipped with a mismatch);
-## - files in a zip that it should not hold (the old audit reported them; a zip with them is still
-##   complete). Small files aren't reported: nearly all are variables close to zero.
+## What report.csv adds beyond errors and missing zips (data-raw/pipeline/R/index.R): release.yml's
+## years, periods, GCMs and SSPs against available(), the package's list of what users can request
+## (they were the old scripts' only source; 2.2.3 shipped with a mismatch). Errors are reported
+## only for targets the pipeline still has.
 reportEnv <- function() {
   pipe <- test_path("..", "..", "data-raw", "pipeline", "R")
   skip_if_not(dir.exists(pipe), "data-raw/pipeline not available")
@@ -28,39 +27,27 @@ test_that("release settings that differ from available() become settings rows", 
   expect_identical(sum(grepl("gcms", out$message)), 2L) ## future and future_normals
 })
 
-## zip_notes runs on a worker that may start without the package: every branch of the 1 arcmin
-## release's first run failed with "could not find function '.archiveExpected'"
-test_that("pipeline_zip_notes loads the package on its worker", {
+## a branch the pipeline no longer has (e.g. a tile dropped from the release) keeps its last error
+## in the store until tar_prune(): the report lists only branches their pattern still has
+test_that("the report leaves out branches the pipeline no longer has", {
   e <- reportEnv()
-  loaded <- FALSE
-  e$pipeline_load <- function() loaded <<- TRUE
-  spec <- .batchSpecs("historical", tiles = 39L, years = 2011:2012)[[1]]
-  out <- e$pipeline_zip_notes(character(0), spec)
-  expect_true(loaded)
-  expect_identical(nrow(out), 0L)
+  meta <- data.frame(
+    name = c("batch", "batch_a1", "batch_53", "index"),
+    type = c("pattern", "branch", "branch", "stem"),
+    error = c(NA, NA, "no DEM tile 53", NA)
+  )
+  meta$children <- list("batch_a1", NULL, NULL, NULL)
+  expect_identical(e$pipeline_current_meta(meta)$name, c("batch", "batch_a1", "index"))
 })
 
-test_that("unexpected files in a zip become note rows; small files do not", {
-  skip_if_not_installed("withr")
-  e <- reportEnv()
-  spec <- .batchSpecs("historical", tiles = 39L, years = 2011:2012)[[1]]
-  folders <- .periodFolder(spec$type, spec$periods, spec$msy, spec$gcm, spec$ssp)
-  src <- withr::local_tempdir()
-  for (f in folders) {
-    dir.create(file.path(src, f))
-  }
-  writeLines(strrep("1", 100), file.path(src, folders[1], "MAT.asc"))
-  writeLines("1", file.path(src, folders[2], "MAT.asc")) ## under half the other's size
-  writeLines("x", file.path(src, folders[1], "Thumbs.db"))
-  out <- withr::local_tempdir()
-  zip <- e$pipeline_zip_path(out, spec, "MSY")
-  dir.create(dirname(zip), recursive = TRUE)
-  members <- c(file.path(folders, "MAT.asc"), file.path(folders[1], "Thumbs.db"))
-  withr::with_dir(src, utils::zip(zip, members, flags = "-q"))
-
-  notes <- e$pipeline_zip_notes(zip, spec)
-  expect_identical(notes$kind, "note")
-  expect_false(any(grepl("small_file", notes$message))) ## near-zero variables (e.g. Eref04)
-  expect_match(notes$message, "extra.*Thumbs[.]db", all = FALSE)
-  expect_true(all(startsWith(notes$message, basename(zip))))
+## zip_batch() stages only the allowed variables, so a published zip can't hold another file: the
+## pipeline has no step that lists each zip again looking for one
+test_that("the pipeline has no zip notes step", {
+  pipe <- test_path("..", "..", "data-raw", "pipeline")
+  skip_if_not(dir.exists(pipe), "data-raw/pipeline not available")
+  code <- unlist(lapply(
+    c(file.path(pipe, "_targets.R"), dir(file.path(pipe, "R"), full.names = TRUE)),
+    readLines
+  ))
+  expect_false(any(grepl("zip_notes|notes_all", code)))
 })

@@ -37,12 +37,12 @@ test_that("a read-only lookup neither writes nor creates tables", {
   on.exit(unlink(paste0(f, c("", "-wal", "-shm"))), add = TRUE)
 
   dbdf <- ClimateNA_sql(f, "historical", readonly = TRUE)
-  expect_error(DBI::dbExecute(dbdf[["db"]], "DELETE FROM historical"), "readonly")
+  expect_error(DBI::dbExecute(dbdf[["db"]], "DELETE FROM tiles_historical"), "readonly")
   DBI::dbDisconnect(dbdf[["db"]])
 
-  ## a table that does not exist is not created on a read path
+  ## a view that does not exist is not created on a read path
   con <- DBI::dbConnect(RSQLite::SQLite(), f)
-  DBI::dbExecute(con, "DROP TABLE IF EXISTS future_normals")
+  DBI::dbExecute(con, "DROP VIEW IF EXISTS future_normals")
   DBI::dbDisconnect(con)
   expect_error(ClimateNA_sql(f, "future_normals", readonly = TRUE))
   con <- DBI::dbConnect(RSQLite::SQLite(), f)
@@ -54,7 +54,7 @@ test_that("a lookup that fails closes its connection", {
   f <- dbCopy()
   on.exit(unlink(paste0(f, c("", "-wal", "-shm"))), add = TRUE)
   con <- DBI::dbConnect(RSQLite::SQLite(), f)
-  DBI::dbExecute(con, "DROP TABLE future_normals")
+  DBI::dbExecute(con, "DROP VIEW future_normals")
   DBI::dbDisconnect(con)
 
   realConnect <- sqlite_connect_db
@@ -100,7 +100,7 @@ test_that("writing connections wait for each other's lock; an immutable read doe
   ## a second writing connection waits for the lock (busy_timeout) instead of failing, then writes
   t0 <- Sys.time()
   w <- ClimateNA_sql(f, "historical")
-  expect_no_error(DBI::dbExecute(w[["db"]], "DELETE FROM historical WHERE rowid = (SELECT max(rowid) FROM historical)"))
+  expect_no_error(DBI::dbExecute(w[["db"]], "DELETE FROM tiles_historical WHERE id = (SELECT max(id) FROM tiles_historical)"))
   DBI::dbDisconnect(w[["db"]])
   expect_gt(as.numeric(difftime(Sys.time(), t0, units = "secs")), 1)
   parallel::mccollect(holder)

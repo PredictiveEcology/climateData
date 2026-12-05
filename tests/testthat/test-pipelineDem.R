@@ -50,6 +50,14 @@ test_that("a DEM tile with cells that aren't square stops", {
   expect_error(.demCheck(f, 0.05), "square")
 })
 
+test_that("a DEM tile whose header lacks a line stops, naming it", {
+  skip_if_not_installed("withr")
+  f <- writeAsc(withr::local_tempfile(fileext = ".asc"), ascHeader()[-1], rows = c("1 2", "3 4"))
+  expect_error(.demCheck(f, 0.05), "ncols")
+  f <- writeAsc(withr::local_tempfile(fileext = ".asc"), ascHeader()[-3], rows = c("1 2", "3 4"))
+  expect_error(.demCheck(f, 0.05), "xllcorner")
+})
+
 test_that("a projected DEM tile stops", {
   skip_if_not_installed("withr")
   f <- writeAsc(withr::local_tempfile(fileext = ".asc"), ascHeader(x = 500000, y = 6e6))

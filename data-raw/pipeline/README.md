@@ -7,10 +7,10 @@ ClimateNA writes values even where the DEM tile has no elevation, computed at th
 ClimateNA also leaves some land cells (cells with a DEM elevation) empty: its future data miss some coastal cells, and a few cells get no values at all. Each such cell gets ClimateNA's point-mode output at the nearest land cell it covers (within `fill_max_km` in `release.yml`), run with the empty cell's own elevation. The cells and their sources are found once per release from one reference period per class (historical: the last historical year; future: the first scenario's first year); the point-mode outputs are stored beside the raw period zips (`<folder>.fill-<hash>.csv`) and written into the zips when they are cut. The index lists every filled cell (`filled_cells`).
 
 - `release.yml`: the release (committed): ClimateNA version, years, scenarios, image, bucket.
-- `_local.R`: per machine (gitignored; copy `_local.R.example`): paths, the container user, how many workers, dry run, the rclone remote for the bucket, and whether a changed zip may replace its object (`replace_changed`, off by default; never an object a released index refers to). The pipeline uses at most half of each node's cores: a larger worker count is lowered, with a message.
+- `_local.R`: per machine (gitignored; copy `_local.R.example`): paths, the container user, how many workers, dry run, the rclone remote for the bucket, and whether a changed zip may replace its object (`replace_changed`, off by default; never an object a released index refers to). The pipeline uses at most half of each node's cores: a larger worker count is lowered, with a message. Paths must not hold spaces or quotes.
+- `_targets.R`, `R/`: the pipeline.
 
 Uploads need an rclone remote with the bucket's S3 keys on the node that runs `tar_make()`; the maintainer vignette shows how to get them. After a run whose uploads changed, the `catalogue` target rewrites the bucket's browsable catalogue (every page outside the excluded folders) with buckethost's `generateIndexes()` and the `catalogue` settings in `release.yml`, which must match those of the bucket's other users. Its failure is reported and leaves the archives as they are.
-- `_targets.R`, `R/`: the pipeline.
 
 Run from the package root on a compute node:
 

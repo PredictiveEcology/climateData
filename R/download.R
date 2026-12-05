@@ -22,6 +22,7 @@
     return(dest)
   }
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+  .removeStaleParts(dir, basename(url))
   got <- NA_character_
   for (i in 1:2) {
     tmp <- tempfile(paste0(basename(url), "."), tmpdir = dir, fileext = ".part")
@@ -31,7 +32,9 @@
     got <- unname(tools::md5sum(tmp))
     if (identical(got, md5)) {
       unlink(dest)
-      file.rename(tmp, dest)
+      if (!file.rename(tmp, dest)) {
+        stop("Couldn't move the download of ", url, " into place as ", dest, call. = FALSE)
+      }
       return(dest)
     }
     unlink(tmp)
@@ -47,4 +50,14 @@
     "https://github.com/PredictiveEcology/climateData/issues",
     call. = FALSE
   )
+}
+
+## Remove `zip`'s partial downloads in `dir` (<zip>.<random>.part) left by a session killed
+## mid-download, whose on.exit() never ran: those unmodified for a day, so never a download still
+## running in another process.
+.removeStaleParts <- function(dir, zip) {
+  f <- list.files(dir, all.files = TRUE, full.names = TRUE)
+  f <- f[startsWith(basename(f), paste0(zip, ".")) & endsWith(f, ".part")]
+  old <- difftime(Sys.time(), file.mtime(f), units = "days") > 1
+  unlink(f[which(old)])
 }
