@@ -1,4 +1,4 @@
-# climateData (development version)
+# climateData 3.0.0
 
 - **The default data are now the 1 arcmin release** (`cna-v7.70-1arcmin`; cells about 1.85 km
   north to south), built from the same years and scenarios as the 3 arcmin release.
