@@ -2,7 +2,7 @@
 % Please edit documentation in R/ClimateNA_useTiles.R
 \name{getClimateTable}
 \alias{getClimateTable}
-\title{Extract a table from the ClimateNA sqlite databose}
+\title{Extract a table from the ClimateNA sqlite database}
 \usage{
 getClimateTable(
   type = NULL,
@@ -31,7 +31,8 @@ one of 'historical', 'future', 'historical_normals', or 'future_normals'.}
 \code{data.frame}
 }
 \description{
-Extract a table from the ClimateNA sqlite databose
+Reads the tile index of the data release that \code{options(climateData.resolution)} selects (see
+\code{\link[=ClimateNA_tiles_sqlite]{ClimateNA_tiles_sqlite()}}).
 }
 \examples{
 (getClimateTable(type = "historical", tile = 1, msy = "M", years = 2011:2020))

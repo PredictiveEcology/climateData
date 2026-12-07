@@ -88,7 +88,7 @@ test_that("prepClimateLayers works for multiple variable types", {
   fn1 <- fn[[1]]
   fn2 <- fn[[2]]
   names(fn2) <- names(fn1) ## compare values, not layer names
-  expect_false(isTRUE(terra::all.equal(fn1, fn2)))
+  expect_false(isTRUE(terra::all.equal(fn1, fn2, maxcell = terra::ncell(fn1))))
 
   #new climate variables
 
@@ -135,9 +135,9 @@ test_that("prepClimateLayers works for multiple variable types", {
     names(ras2a) <- names(ras1a)
 
     #check same var diff normal period
-    expect_false(isTRUE(terra::all.equal(ras1a, ras1b)))
+    expect_false(isTRUE(terra::all.equal(ras1a, ras1b, maxcell = terra::ncell(ras1a))))
     #check diff var same normal period
-    expect_false(isTRUE(terra::all.equal(ras1a, ras2a)))
+    expect_false(isTRUE(terra::all.equal(ras1a, ras2a, maxcell = terra::ncell(ras1a))))
   }
 
   ## now test with studyArea and rasterTaMatch
