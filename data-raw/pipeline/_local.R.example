@@ -2,7 +2,8 @@
 ## Run the pipeline from the package root: every process loads the package from there.
 
 local <- list(
-  ## the release settings; NULL for the committed data-raw/pipeline/release.yml
+  ## the release settings; NULL for the committed data-raw/pipeline/release.yml (3 arcmin), or
+  ## "data-raw/pipeline/release-1arcmin.yml" for the 1 arcmin release
   release_file = NULL,
 
   ## an unpacked ClimateNA release, mounted read-only into the containers

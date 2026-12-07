@@ -12,7 +12,8 @@ stopForInvalidBackend <- function() {
   ## set options using the approach used by devtools
   opts <- options()
   opts.climateData <- list(
-    climateData.parallel.backend = "parallel" ## "future" also supported
+    climateData.parallel.backend = "parallel", ## "future" also supported
+    climateData.resolution = "1arcmin" ## the data release; "3arcmin" also supported
   )
   toset <- !(names(opts.climateData) %in% names(opts))
   if (any(toset)) options(opts.climateData[toset])

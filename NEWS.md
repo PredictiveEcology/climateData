@@ -1,3 +1,20 @@
+# climateData (development version)
+
+- **The default data are now the 1 arcmin release** (`cna-v7.70-1arcmin`; cells about 1.85 km
+  north to south), built from the same years and scenarios as the 3 arcmin release.
+  `options(climateData.resolution = "3arcmin")` selects the 3 arcmin release; set it in every R
+  process that calls climateData (a new process, such as a parallel or targets worker, starts with
+  the default). Each release has its own tile index: `ClimateNA_tiles_sqlite()` gets a
+  `resolution` argument, which defaults to the option. The 1 arcmin archives are about 6 times
+  larger than the 3 arcmin ones (958 GiB against 150 GiB for the whole release).
+- `inst/extdata/ClimateNA_tiles.sqlite` is replaced by `ClimateNA_tiles_1arcmin.sqlite` and
+  `ClimateNA_tiles_3arcmin.sqlite`; code that used the file's path should call
+  `ClimateNA_tiles_sqlite()` instead.
+- `prepClimateLayers()` writes its rasters to a subfolder of `dstdir` named for the data release
+  (e.g. `<dstdir>/cna-v7.70-1arcmin/`), as it does for downloads in `srcdir`, so the two
+  resolutions' results never mix. Rasters written to `dstdir` itself by earlier versions are not
+  used again.
+
 # climateData 2.3.0
 
 - The climate archives now download over HTTPS from a public bucket on Arbutus, the Digital
