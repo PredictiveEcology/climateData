@@ -12,16 +12,16 @@
 ## Citation
 
 Source:
-[`DESCRIPTION`](https://github.com/PredictiveEcology/climateData/blob/v2.3.0/DESCRIPTION)
+[`DESCRIPTION`](https://github.com/PredictiveEcology/climateData/blob/main/DESCRIPTION)
 
 Chubaty A, Eddy I, McIntire E (2026). *climateData: Utilities For
-Working With North American Climate Data*. R package version 2.3.0,
+Working With North American Climate Data*. R package version 3.0.0,
 <https://predictiveecology.github.io/climateData/>.
 
     @Manual{,
       title = {climateData: Utilities For Working With North American Climate Data},
       author = {Alex M Chubaty and Ian Eddy and Eliot McIntire},
       year = {2026},
-      note = {R package version 2.3.0},
+      note = {R package version 3.0.0},
       url = {https://predictiveecology.github.io/climateData/},
     }

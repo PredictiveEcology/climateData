@@ -1,6 +1,8 @@
 # Look up the URLs for a set of climate tiles
 
-Look up the URLs for a set of climate tiles
+Reads the tile index of the data release that
+`options(climateData.resolution)` selects (see
+[`ClimateNA_tiles_sqlite()`](https://predictiveecology.github.io/climateData/reference/ClimateNA_tiles_data.md)).
 
 ## Usage
 

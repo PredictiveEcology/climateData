@@ -30,7 +30,7 @@ install_github("PredictiveEcology/climateData", dependencies = TRUE)
 - [`available()`](https://predictiveecology.github.io/climateData/reference/available.md)
   : Identify ClimateNA data available via this package
 - [`climateDataRelease()`](https://predictiveecology.github.io/climateData/reference/climateDataRelease.md)
-  : Identify the climate data release behind the installed package
+  : Identify the climate data release in use
 - [`filledCells()`](https://predictiveecology.github.io/climateData/reference/filledCells.md)
   : Land cells filled from a nearby point
 - [`latestHistoricalYear()`](https://predictiveecology.github.io/climateData/reference/latestHistoricalYear.md)
@@ -62,7 +62,7 @@ install_github("PredictiveEcology/climateData", dependencies = TRUE)
 - [`getClimateTiles()`](https://predictiveecology.github.io/climateData/reference/getClimateTiles.md)
   : Download and extract multiple archives per tile (by decade)
 - [`getClimateTable()`](https://predictiveecology.github.io/climateData/reference/getClimateTable.md)
-  : Extract a table from the ClimateNA sqlite databose
+  : Extract a table from the ClimateNA sqlite database
 - [`getNormalsPeriods()`](https://predictiveecology.github.io/climateData/reference/getNormalsPeriods.md)
   : Get historical or future climate normals periods
 - [`ClimateNA_tiles_sqlite()`](https://predictiveecology.github.io/climateData/reference/ClimateNA_tiles_data.md)

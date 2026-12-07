@@ -2,9 +2,15 @@
 
 Archives are downloaded and extracted to a subfolder of `srcdir` named
 for the data release (`climateDataRelease()$release_id`, e.g.
-`cna-v7.70-3arcmin`). A new release's archives keep the earlier names,
-so they would otherwise not replace files already in `srcdir`. Folders
-from earlier releases are not used again and can be deleted.
+`cna-v7.70-1arcmin`), and the rasters are written to the subfolder of
+`dstdir` of the same name. A new release's archives keep the earlier
+names, and the 1 and 3 arcmin releases' files have the same names, so
+they would otherwise not replace files already there. Folders from
+earlier releases are not used again and can be deleted.
+`options(climateData.resolution)` chooses the release (see
+[`ClimateNA_tiles_sqlite()`](https://predictiveecology.github.io/climateData/reference/ClimateNA_tiles_data.md));
+set it in the R process that calls `prepClimateLayers()`, as a new
+process (e.g. a targets worker) starts with the default, 1 arcmin.
 
 ## Usage
 

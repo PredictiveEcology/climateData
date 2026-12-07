@@ -15,15 +15,16 @@ a `release_id`, such as `cna-v7.70-3arcmin`. A release consists of:
   (historical and future years) or per tile (normals), each in four
   variable subsets: `MSY` (all), `M` (monthly), `S` (seasonal) and `Y`
   (annual);
-- the tile index, `inst/extdata/ClimateNA_tiles.sqlite`, which maps each
-  tile, year or period and subset to an object in the bucket (its `key`,
-  and its MD5), and holds the bucket’s address (`base_url` in the
-  `release` table).
+- the tile index, `inst/extdata/ClimateNA_tiles_<resolution>.sqlite`
+  (one per resolution), which maps each tile, year or period and subset
+  to an object in the bucket (its `key`, and its MD5), and holds the
+  bucket’s address (`base_url` in the `release` table).
 
 Releases before climateData 2.3.0 kept their archives on Google Drive,
 and their indexes hold Drive file IDs instead.
 
-Users get a release through the index shipped in the package.
+Users get a release through the indexes shipped in the package, one per
+resolution; `options(climateData.resolution)` chooses which.
 [`climateDataRelease()`](https://predictiveecology.github.io/climateData/reference/climateDataRelease.md)
 reports which release that is; modules that cache climate layers (such
 as canClimateData) should put `climateDataRelease()$release_id` in their
@@ -112,7 +113,12 @@ The pipeline reads two files:
   periods, the minimum ClimateNA version to keep per type
   (`min_version`), the image, and the bucket (`bucket`: its endpoint,
   its container, which is the project id and the bucket name, and the
-  key prefix).
+  key prefix). It is the 3 arcmin release;
+  `data-raw/pipeline/release-1arcmin.yml` is the 1 arcmin release, the
+  same in all but `release_id` and `dem_resolution` (set `release_file`
+  in `_local.R` to use it). The previous release’s index
+  (`previous_index`) defaults to the shipped
+  `inst/extdata/ClimateNA_tiles_<dem_resolution>.sqlite`.
 - `data-raw/pipeline/_local.R` (gitignored; copy `_local.R.example`)
   holds what depends on the machine: paths (ClimateNA directory, DEM
   tiles, output root, and a node-local `work_dir`), the container user,
@@ -166,7 +172,14 @@ ClimateNA outputs (`raw/`, one zip and one stamp per tile and year or
 period), the published zips (`zips/`), the targets store (`_targets/`),
 logs, the index and the report. **Keep the same `out_root` from one
 release to the next**: the next release then reuses the raw outputs and
-zips that haven’t changed, and their objects in the bucket.
+zips that haven’t changed, and their objects in the bucket. **Give each
+resolution its own `out_root`**, and never point the other resolution’s
+run at it: their raw outputs have the same names but different DEM
+tiles, so that run would delete and rerun every period, overwriting the
+first resolution’s outputs. `tar_make()` checks this: the first run
+writes the resolution to `<out_root>/dem_resolution` (an older
+`out_root` takes it from its index), and a run at the other resolution
+stops before anything runs.
 
 ## Tiles and DEM tiles
 
@@ -336,16 +349,23 @@ folder is found and rerun.
 
 ## Adding a year
 
-Each new year of data comes with a new ClimateNA release.
+Each new year of data comes with a new ClimateNA release. Each
+resolution is a release of its own, so every change below goes into both
+`release.yml` (3 arcmin) and `release-1arcmin.yml` (a test checks that
+they differ only in `release_id` and `dem_resolution`), and the pipeline
+runs once for each, with that resolution’s `release_file`, `dem_dir` and
+`out_root` in `_local.R`.
 
 1.  Unpack the new ClimateNA next to the old one, and point
     `climatena_dir` in `_local.R` at it.
-2.  In `release.yml`, set a new `release_id` (e.g. `cna-v7.80-3arcmin`),
-    `climatena_exe`, `climatena_version`, and extend `historical_years`.
-    Leave `min_version` alone.
+2.  In both release files, set a new `release_id`
+    (e.g. `cna-v7.80-3arcmin` and `cna-v7.80-1arcmin`), `climatena_exe`,
+    `climatena_version`, and extend `historical_years`. Leave
+    `min_version` alone.
 3.  In `R/available.R`, extend the historical years in
     [`available()`](https://predictiveecology.github.io/climateData/reference/available.md).
-4.  Run the pipeline as above (dry run first).
+4.  Run the pipeline as above (dry run first), once per resolution, and
+    ship both indexes.
 
 Before any batch runs, `compat_<type>` reruns a sample of the stored
 outputs with the new ClimateNA (tiles 6, 39 and 77 when present; each
@@ -364,10 +384,10 @@ ones:
 
 ## Adding a GCM or SSP
 
-Add it to `gcms` or `ssps` in `release.yml`, and to the lists in
+Add it to `gcms` or `ssps` in both release files, and to the lists in
 [`available()`](https://predictiveecology.github.io/climateData/reference/available.md)
-(`R/available.R`). Only the new scenario’s batches run; existing
-scenarios are untouched.
+(`R/available.R`), then run the pipeline for each resolution. Only the
+new scenario’s batches run; existing scenarios are untouched.
 
 ## Access to the bucket
 
@@ -464,14 +484,18 @@ is in `report.csv` and the archives are unaffected; rerun with
 
 1.  Verify the release (below).
 
-2.  Copy the index into the package:
+2.  Copy the index into the package, named for the release’s
+    `dem_resolution` (the package ships one index per resolution;
+    `options(climateData.resolution)` chooses which one users read):
 
     ``` r
 
-    file.copy("/path/to/out_root/ClimateNA_tiles.sqlite", "inst/extdata/ClimateNA_tiles.sqlite",
-              overwrite = TRUE)
+    file.copy("/path/to/out_root/ClimateNA_tiles.sqlite", "inst/extdata/ClimateNA_tiles_1arcmin.sqlite",
+              overwrite = TRUE) # the 1 arcmin release's out_root; _3arcmin for the 3 arcmin one
     climateDataRelease() # after devtools::load_all(): shows the new release_id
     ```
+
+    Do the same for the other resolution’s `out_root`.
 
 3.  Update
     [`available()`](https://predictiveecology.github.io/climateData/reference/available.md)

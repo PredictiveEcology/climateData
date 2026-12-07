@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">climateData</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.3.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">3.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -35,7 +35,7 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Download and extract multiple archives per tile (by decade)</h1>
-      <small class="dont-index">Source: <a href="https://github.com/PredictiveEcology/climateData/blob/v2.3.0/R/ClimateNA_useTiles.R" class="external-link"><code>R/ClimateNA_useTiles.R</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/PredictiveEcology/climateData/blob/main/R/ClimateNA_useTiles.R" class="external-link"><code>R/ClimateNA_useTiles.R</code></a></small>
       <div class="d-none name"><code>getClimateTiles.Rd</code></div>
     </div>
 
@@ -62,7 +62,10 @@
 
 
 <dt id="arg-climatepath">climatePath<a class="anchor" aria-label="anchor" href="#arg-climatepath"></a></dt>
-<dd><p>character string specifying the directory path to put climate data.</p></dd>
+<dd><p>character string specifying the directory path to put climate data. Use a
+folder per data release, as <code><a href="prepClimateLayers.html">prepClimateLayers()</a></code> does: the two resolutions' archives and
+files have the same names, and an extraction is cached by the archive's MD5, the variables
+and this folder, so a folder shared by both can be left holding the other release's files.</p></dd>
 
 
 <dt id="arg-needvars">needVars<a class="anchor" aria-label="anchor" href="#arg-needvars"></a></dt>

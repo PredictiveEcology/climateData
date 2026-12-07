@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">climateData</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.3.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">3.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -60,7 +60,7 @@
       <h1>Getting climate data for a study area</h1>
             
       
-      <small class="dont-index">Source: <a href="https://github.com/PredictiveEcology/climateData/blob/v2.3.0/vignettes/climateData.Rmd" class="external-link"><code>vignettes/climateData.Rmd</code></a></small>
+      <small class="dont-index">Source: <a href="https://github.com/PredictiveEcology/climateData/blob/main/vignettes/climateData.Rmd" class="external-link"><code>vignettes/climateData.Rmd</code></a></small>
       <div class="d-none name"><code>climateData.Rmd</code></div>
     </div>
 
@@ -108,9 +108,31 @@ login is needed:</p>
 <span><span class="fu"><a href="../reference/available.html">available</a></span><span class="op">(</span><span class="st">"future_normals"</span><span class="op">)</span><span class="op">$</span><span class="va">periods</span></span>
 <span><span class="co">#&gt; [1] "2011_2040" "2041_2070" "2071_2100"</span></span>
 <span></span>
-<span><span class="co">## the data release behind this version of the package</span></span>
+<span><span class="co">## the data release in use (see "Resolution" below)</span></span>
 <span><span class="fu"><a href="../reference/climateDataRelease.html">climateDataRelease</a></span><span class="op">(</span><span class="op">)</span><span class="op">$</span><span class="va">release_id</span></span>
-<span><span class="co">#&gt; [1] "cna-v7.70-3arcmin"</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] "cna-v7.70-1arcmin"</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="resolution">Resolution<a class="anchor" aria-label="anchor" href="#resolution"></a>
+</h2>
+<p>Two data releases are available, built from the same years and
+scenarios with DEM tiles of different resolution: 1 arcmin (cells about
+1.85 km north to south; the default) and 3 arcmin (about 5.6 km). Choose
+one with an option, before calling climateData’s functions:</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/options.html" class="external-link">options</a></span><span class="op">(</span>climateData.resolution <span class="op">=</span> <span class="st">"3arcmin"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="../reference/climateDataRelease.html">climateDataRelease</a></span><span class="op">(</span><span class="op">)</span><span class="op">$</span><span class="va">release_id</span> <span class="co"># "cna-v7.70-3arcmin"</span></span></code></pre></div>
+<p>Downloads and results go into subfolders of <code>srcdir</code> and
+<code>dstdir</code> named for the release, so the two never mix. The 1
+arcmin archives are about 6 times larger than the 3 arcmin ones (958 GiB
+against 150 GiB for the whole release), so check your disk space and
+quota before downloading many tiles or years.</p>
+<p>The option must be set in every R process that calls climateData. A
+new R process, such as a parallel worker, a <code>callr</code> process
+or a targets worker, starts with the default (1 arcmin) unless the
+option is set there too, for example in a project
+<code>.Rprofile</code>. <code>climateDataRelease()$release_id</code>,
+and the name of the output folder, show which release was used.</p>
 </div>
 <div class="section level2">
 <h2 id="naming-climate-variables">Naming climate variables<a class="anchor" aria-label="anchor" href="#naming-climate-variables"></a>
@@ -178,7 +200,7 @@ quoted function that computes it; - <strong><code>.dots</code>:</strong>
 which years (<code>historical_years</code>, <code>future_years</code>)
 or normals periods (<code>historical_period</code>,
 <code>future_period</code>) to use.</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">climateVariables</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  <span class="co">## an annual variable, as is</span></span>
 <span>  historical_CMI <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
@@ -219,7 +241,7 @@ historical and projected years.</p>
 <p>Give a study area (an <code>sf</code> or <code>SpatVector</code>
 polygon) and a raster to match. climateData works out which tiles cover
 the study area, using <code><a href="../reference/whereAmI.html">whereAmI()</a></code>.</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">studyArea</span> <span class="op">&lt;-</span> <span class="fu">sf</span><span class="fu">::</span><span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_read.html" class="external-link">st_read</a></span><span class="op">(</span><span class="st">"my_study_area.gpkg"</span><span class="op">)</span></span>
 <span><span class="va">rasterToMatch</span> <span class="op">&lt;-</span> <span class="fu">terra</span><span class="fu">::</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/rast.html" class="external-link">rast</a></span><span class="op">(</span><span class="st">"my_raster_to_match.tif"</span><span class="op">)</span></span>
 <span></span>
@@ -247,16 +269,17 @@ tiles, unprojected.</p>
 data miss some coastal cells (for example along the east coast of Baffin
 Island), and a few cells get no values at all. In the archives, each
 such cell holds ClimateNA’s values for the nearest land cell it covers
-within 50 km, computed at the empty cell’s own elevation. In the 3
-arcmin release that point is a median of 3.5 km away, and 90% are within
-10 km. Where both have values, a point that close gives nearly the same
-climate: mean annual temperature differs by 0.05 degrees C on average
-(at most 0.5) and annual precipitation by about 1%. The 48 cells with no
-covered land cell within 50 km stay empty (<code>filled</code> is
-<code>FALSE</code>).</p>
+within 50 km, computed at the empty cell’s own elevation. That point is
+a median of 1.9 km away in the 1 arcmin release (91% within 10 km), and
+3.5 km in the 3 arcmin release (88% within 10 km). Where both have
+values, a point that close gives nearly the same climate: mean annual
+temperature differs by 0.05 degrees C on average (at most 0.5) and
+annual precipitation by about 1%. The cells with no covered land cell
+within 50 km stay empty (<code>filled</code> is <code>FALSE</code>): 365
+in the 1 arcmin release and 48 in the 3 arcmin release.</p>
 <p><code><a href="../reference/filledCells.html">filledCells()</a></code> lists these cells as points, with where
 ClimateNA was run for each, so you can map them or leave them out:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">fc</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/filledCells.html">filledCells</a></span><span class="op">(</span>studyArea <span class="op">=</span> <span class="va">studyArea</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span><span class="va">fc</span><span class="op">$</span><span class="va">class</span>, <span class="va">fc</span><span class="op">$</span><span class="va">filled</span><span class="op">)</span> <span class="co"># class: "historical" or "future" archives</span></span></code></pre></div>
 </div>
@@ -277,9 +300,10 @@ variables.</li>
 <li>
 <strong>Downloads are kept:</strong> downloaded archives stay in a
 subfolder of <code>srcdir</code> named for the data release
-(e.g. <code>climate/inputs/cna-v7.70-3arcmin/</code>), so later calls
-reuse them. A new data release downloads into a new subfolder; older
-ones can be deleted.</li>
+(e.g. <code>climate/inputs/cna-v7.70-1arcmin/</code>), so later calls
+reuse them, and the rasters go to the same-named subfolder of
+<code>dstdir</code>. A new data release, or the other resolution, uses
+new subfolders; older ones can be deleted.</li>
 <li>
 <strong>Results are cached:</strong> with the reproducible package.
 If you cache results yourself (as <code>canClimateData</code> does), add

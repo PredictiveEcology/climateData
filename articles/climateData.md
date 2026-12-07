@@ -45,10 +45,36 @@ available("future")[c("gcms", "ssps")]
 available("future_normals")$periods
 #> [1] "2011_2040" "2041_2070" "2071_2100"
 
-## the data release behind this version of the package
+## the data release in use (see "Resolution" below)
 climateDataRelease()$release_id
-#> [1] "cna-v7.70-3arcmin"
+#> [1] "cna-v7.70-1arcmin"
 ```
+
+## Resolution
+
+Two data releases are available, built from the same years and scenarios
+with DEM tiles of different resolution: 1 arcmin (cells about 1.85 km
+north to south; the default) and 3 arcmin (about 5.6 km). Choose one
+with an option, before calling climateData’s functions:
+
+``` r
+
+options(climateData.resolution = "3arcmin")
+climateDataRelease()$release_id # "cna-v7.70-3arcmin"
+```
+
+Downloads and results go into subfolders of `srcdir` and `dstdir` named
+for the release, so the two never mix. The 1 arcmin archives are about 6
+times larger than the 3 arcmin ones (958 GiB against 150 GiB for the
+whole release), so check your disk space and quota before downloading
+many tiles or years.
+
+The option must be set in every R process that calls climateData. A new
+R process, such as a parallel worker, a `callr` process or a targets
+worker, starts with the default (1 arcmin) unless the option is set
+there too, for example in a project `.Rprofile`.
+`climateDataRelease()$release_id`, and the name of the output folder,
+show which release was used.
 
 ## Naming climate variables
 
@@ -156,12 +182,14 @@ ClimateNA writes no values at some land cells. Its future climate data
 miss some coastal cells (for example along the east coast of Baffin
 Island), and a few cells get no values at all. In the archives, each
 such cell holds ClimateNA’s values for the nearest land cell it covers
-within 50 km, computed at the empty cell’s own elevation. In the 3
-arcmin release that point is a median of 3.5 km away, and 90% are within
-10 km. Where both have values, a point that close gives nearly the same
-climate: mean annual temperature differs by 0.05 degrees C on average
-(at most 0.5) and annual precipitation by about 1%. The 48 cells with no
-covered land cell within 50 km stay empty (`filled` is `FALSE`).
+within 50 km, computed at the empty cell’s own elevation. That point is
+a median of 1.9 km away in the 1 arcmin release (91% within 10 km), and
+3.5 km in the 3 arcmin release (88% within 10 km). Where both have
+values, a point that close gives nearly the same climate: mean annual
+temperature differs by 0.05 degrees C on average (at most 0.5) and
+annual precipitation by about 1%. The cells with no covered land cell
+within 50 km stay empty (`filled` is `FALSE`): 365 in the 1 arcmin
+release and 48 in the 3 arcmin release.
 
 [`filledCells()`](https://predictiveecology.github.io/climateData/reference/filledCells.md)
 lists these cells as points, with where ClimateNA was run for each, so
@@ -183,9 +211,10 @@ table(fc$class, fc$filled) # class: "historical" or "future" archives
     variables.
 - **Downloads are kept:** downloaded archives stay in a subfolder of
   `srcdir` named for the data release
-  (e.g. `climate/inputs/cna-v7.70-3arcmin/`), so later calls reuse them.
-  A new data release downloads into a new subfolder; older ones can be
-  deleted.
+  (e.g. `climate/inputs/cna-v7.70-1arcmin/`), so later calls reuse them,
+  and the rasters go to the same-named subfolder of `dstdir`. A new data
+  release, or the other resolution, uses new subfolders; older ones can
+  be deleted.
 - **Results are cached:** with the reproducible package. If you cache
   results yourself (as `canClimateData` does), add
   `climateDataRelease()$release_id` to your cache key, so a new data

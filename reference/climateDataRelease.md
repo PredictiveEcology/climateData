@@ -1,10 +1,14 @@
-# Identify the climate data release behind the installed package
+# Identify the climate data release in use
 
-Each climateData release ships a tile index pointing at one release of
-the ClimateNA archives in the Arbutus bucket. Use this to tell releases
-apart, e.g. in the cache key of code that caches
+climateData ships one tile index per data release of the ClimateNA
+archives in the Arbutus bucket, one per resolution;
+`options(climateData.resolution)` chooses which is used (see
+[`ClimateNA_tiles_sqlite()`](https://predictiveecology.github.io/climateData/reference/ClimateNA_tiles_data.md)).
+Use this to tell releases apart, e.g. in the cache key of code that
+caches
 [`prepClimateLayers()`](https://predictiveecology.github.io/climateData/reference/prepClimateLayers.md)
-results, so a new data release isn't served from an old cache.
+results, so a new data release, or the other resolution, isn't served
+from an old cache.
 
 ## Usage
 
@@ -14,14 +18,14 @@ climateDataRelease()
 
 ## Value
 
-a list with `release_id` (e.g. `"cna-v7.70-3arcmin"`),
+a list with `release_id` (e.g. `"cna-v7.70-1arcmin"`),
 `climatena_version` (the ClimateNA release that produced the data) and
-`dem_resolution` (e.g. `"3arcmin"`). Indexes made before releases were
+`dem_resolution` (e.g. `"1arcmin"`). Indexes made before releases were
 recorded (before climateData 2.3.0) give `release_id = "pre-2.3.0"`.
 
 ## Examples
 
 ``` r
 climateDataRelease()$release_id
-#> [1] "cna-v7.70-3arcmin"
+#> [1] "cna-v7.70-1arcmin"
 ```

@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">climateData</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">2.3.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">3.0.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -35,9 +35,18 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Changelog</h1>
-      <small>Source: <a href="https://github.com/PredictiveEcology/climateData/blob/v2.3.0/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
+      <small>Source: <a href="https://github.com/PredictiveEcology/climateData/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="3.0.0" id="climatedata-300">climateData 3.0.0<a class="anchor" aria-label="anchor" href="#climatedata-300"></a></h2>
+<ul><li>
+<strong>The default data are now the 1 arcmin release</strong> (<code>cna-v7.70-1arcmin</code>; cells about 1.85 km north to south), built from the same years and scenarios as the 3 arcmin release. <code>options(climateData.resolution = "3arcmin")</code> selects the 3 arcmin release; set it in every R process that calls climateData (a new process, such as a parallel or targets worker, starts with the default). Each release has its own tile index: <code><a href="../reference/ClimateNA_tiles_data.html">ClimateNA_tiles_sqlite()</a></code> gets a <code>resolution</code> argument, which defaults to the option. The 1 arcmin archives are about 6 times larger than the 3 arcmin ones (958 GiB against 150 GiB for the whole release).</li>
+<li>
+<code>inst/extdata/ClimateNA_tiles.sqlite</code> is replaced by <code>ClimateNA_tiles_1arcmin.sqlite</code> and <code>ClimateNA_tiles_3arcmin.sqlite</code>; code that used the file’s path should call <code><a href="../reference/ClimateNA_tiles_data.html">ClimateNA_tiles_sqlite()</a></code> instead.</li>
+<li>
+<code><a href="../reference/prepClimateLayers.html">prepClimateLayers()</a></code> writes its rasters to a subfolder of <code>dstdir</code> named for the data release (e.g. <code>&lt;dstdir&gt;/cna-v7.70-1arcmin/</code>), as it does for downloads in <code>srcdir</code>, so the two resolutions’ results never mix. Rasters written to <code>dstdir</code> itself by earlier versions are not used again.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="2.3.0" id="climatedata-230">climateData 2.3.0<a class="anchor" aria-label="anchor" href="#climatedata-230"></a></h2>
 <ul><li><p>The climate archives now download over HTTPS from a public bucket on Arbutus, the Digital Research Alliance of Canada’s object storage. No Google account or <code>googledrive::drive_auth()</code> is needed, so downloads no longer fail on Google logins or service accounts (<a href="https://github.com/PredictiveEcology/climateData/issues/13" class="external-link">#13</a>). Each download is checked against the MD5 in the tile index, and downloaded once more if it doesn’t match. A partial download left by an interrupted session is removed by a later one (after a day). climateData 2.2.3 and earlier download from Google Drive, which will stop serving the archives.</p></li>

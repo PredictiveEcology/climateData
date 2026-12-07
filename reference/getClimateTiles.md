@@ -24,6 +24,12 @@ getClimateTiles(tile, climateURLs, climatePath, needVars = NULL)
 - climatePath:
 
   character string specifying the directory path to put climate data.
+  Use a folder per data release, as
+  [`prepClimateLayers()`](https://predictiveecology.github.io/climateData/reference/prepClimateLayers.md)
+  does: the two resolutions' archives and files have the same names, and
+  an extraction is cached by the archive's MD5, the variables and this
+  folder, so a folder shared by both can be left holding the other
+  release's files.
 
 - needVars:
 
