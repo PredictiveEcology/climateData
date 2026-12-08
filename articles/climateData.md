@@ -22,7 +22,8 @@ login is needed:
 
 ``` r
 
-install.packages("climateData", repos = c("https://predictiveecology.r-universe.dev", getOption("repos")))
+# install.packages("pak")
+pak::pak("PredictiveEcology/climateData")
 ```
 
 ## What is available
