@@ -25,7 +25,8 @@ The `canClimateData` SpaDES module uses the same functions, so what follows also
 The archives are public and downloaded over HTTPS, so no account or login is needed:
 
 ```{r, eval = FALSE}
-install.packages("climateData", repos = c("https://predictiveecology.r-universe.dev", getOption("repos")))
+# install.packages("pak")
+pak::pak("PredictiveEcology/climateData")
 ```
 
 ## What is available
