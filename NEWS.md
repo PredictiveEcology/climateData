@@ -1,3 +1,18 @@
+# climateData (development version)
+
+- `prepClimateLayers()` now writes multi-layer climate stacks band-interleaved in 256 x 256 tiles
+  (`INTERLEAVE=BAND`, `TILED=YES`) through `postProcessTo(writeTo = , gdal = )`, instead of
+  pixel-interleaved 1-row strips, so reading one year's layer no longer decompresses every layer in
+  the file (about 8.8 s down to 0.14 s for a 90-layer stack). Values are unchanged. Needs
+  reproducible >= 3.2.1.9057, in which `writeTo()` honours `gdal`. The options are an argument of
+  the cached `postProcessTo()` call, so existing multi-layer stacks are rebuilt the next time
+  `prepClimateLayers()` runs. New exported `climateStackGdalOptions()` returns them, for code that
+  rewrites the stacks or caches `prepClimateLayers()` (e.g., canClimateData).
+- New exported `checkCalendarYears(start, end, module, hint, years)`: stops with a message saying
+  what to set when a run's start is not a calendar year the climate data cover (1901 to 2100, from
+  `available()`, or the range of `years` when given). For modules such as canClimateData and
+  climateYear, to fail early on model-year times (0-10, as `setupProject()` gives without `times`).
+
 # climateData 3.0.0
 
 - **The default data are now the 1 arcmin release** (`cna-v7.70-1arcmin`; cells about 1.85 km
