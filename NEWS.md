@@ -1,28 +1,108 @@
 # climateData (development version)
 
-- `prepClimateLayers()` now writes multi-layer climate stacks band-interleaved in 256 x 256 tiles (`INTERLEAVE=BAND`, `TILED=YES`) through `postProcessTo(writeTo = , gdal = )`, instead of pixel-interleaved 1-row strips, so reading one year's layer no longer decompresses every layer in the file (about 8.8 s down to 0.14 s for a 90-layer stack). Values are unchanged. This needs a `reproducible` in which `writeTo()` honours `gdal` (older versions ignore it and write the old layout). The creation options are part of the cache key, so existing stacks are rebuilt the next time `prepClimateLayers()` runs.
-- New exported `checkCalendarYears(start, end, module, hint, years)`: stops with a message saying what to set when a run's start is not a calendar year the climate data cover (1901 to 2100, from `available()`, or the range of `years` when given). For modules such as canClimateData and climateYear, to fail early on model-year times (0-10, as `setupProject()` gives without `times`).
-- `prepClimateLayers()` now writes multi-layer climate stacks band-interleaved in 256 x 256 tiles (`INTERLEAVE=BAND`, `TILED=YES`) through `postProcessTo(writeTo = , gdal = )`, instead of pixel-interleaved 1-row strips, so reading one year's layer no longer decompresses every layer in the file (about 8.8 s down to 0.14 s for a 90-layer stack). Values are unchanged. Needs reproducible >= 3.2.1.9057, in which `writeTo()` honours `gdal`. The options are an argument of the cached `postProcessTo()` call, so existing multi-layer stacks are rebuilt the next time `prepClimateLayers()` runs. New exported `climateStackGdalOptions()` returns them, for code that rewrites the stacks or caches `prepClimateLayers()` (e.g., canClimateData).
+- `prepClimateLayers()` now writes multi-layer climate stacks band-interleaved in 256 x 256 tiles
+  (`INTERLEAVE=BAND`, `TILED=YES`) through `postProcessTo(writeTo = , gdal = )`, instead of
+  pixel-interleaved 1-row strips, so reading one year's layer no longer decompresses every layer in
+  the file (about 8.8 s down to 0.14 s for a 90-layer stack). Values are unchanged. Needs
+  reproducible >= 3.2.1.9057, in which `writeTo()` honours `gdal`. The options are an argument of
+  the cached `postProcessTo()` call, so existing multi-layer stacks are rebuilt the next time
+  `prepClimateLayers()` runs. New exported `climateStackGdalOptions()` returns them, for code that
+  rewrites the stacks or caches `prepClimateLayers()` (e.g., canClimateData).
+- New exported `checkCalendarYears(start, end, module, hint, years)`: stops with a message saying
+  what to set when a run's start is not a calendar year the climate data cover (1901 to 2100, from
+  `available()`, or the range of `years` when given). For modules such as canClimateData and
+  climateYear, to fail early on model-year times (0-10, as `setupProject()` gives without `times`).
+
+# climateData 3.0.0
+
+- **The default data are now the 1 arcmin release** (`cna-v7.70-1arcmin`; cells about 1.85 km
+  north to south), built from the same years and scenarios as the 3 arcmin release.
+  `options(climateData.resolution = "3arcmin")` selects the 3 arcmin release; set it in every R
+  process that calls climateData (a new process, such as a parallel or targets worker, starts with
+  the default). Each release has its own tile index: `ClimateNA_tiles_sqlite()` gets a
+  `resolution` argument, which defaults to the option. The 1 arcmin archives are about 6 times
+  larger than the 3 arcmin ones (958 GiB against 150 GiB for the whole release).
+- `inst/extdata/ClimateNA_tiles.sqlite` is replaced by `ClimateNA_tiles_1arcmin.sqlite` and
+  `ClimateNA_tiles_3arcmin.sqlite`; code that used the file's path should call
+  `ClimateNA_tiles_sqlite()` instead.
+- `prepClimateLayers()` writes its rasters to a subfolder of `dstdir` named for the data release
+  (e.g. `<dstdir>/cna-v7.70-1arcmin/`), as it does for downloads in `srcdir`, so the two
+  resolutions' results never mix. Rasters written to `dstdir` itself by earlier versions are not
+  used again.
+
+# climateData 2.3.0
+
+- The climate archives now download over HTTPS from a public bucket on Arbutus, the Digital
+  Research Alliance of Canada's object storage. No Google account or `googledrive::drive_auth()`
+  is needed, so downloads no longer fail on Google logins or service accounts (#13). Each
+  download is checked against the MD5 in the tile index, and downloaded once more if it doesn't
+  match. A partial download left by an interrupted session is removed by a later one (after a
+  day). climateData 2.2.3 and earlier download from Google Drive, which will stop serving the
+  archives.
+- `makeClimateDEM()` downloads its GTOPO30 elevation data from the same bucket, checked against
+  its MD5. climateData no longer depends on googledrive.
+- `getClimateURLs()` returns, for each tile, a data frame of archive URLs and MD5s instead of
+  Google Drive IDs.
+- The tile index stores each archive's object key and path once, in its `archives` table, rather
+  than in every row: it is 20 MB instead of 52 MB. `historical`, `future` and the normals tables
+  are now views with the same columns, read as before through `ClimateNA_sql()`.
+- The tile index names each archive by its object key in the bucket (`key`, replacing `gid`); the
+  bucket's URL is in the `release` table (`base_url`) and each archive's MD5 in `archives`.
+- `rewrite_asc()` writes Windows (CRLF) line endings on every platform. On Linux and macOS it
+  wrote LF, which ClimateNA rejects.
+- `ClimateNA_path()` and `checksums_sql()` are removed: only the old Windows build scripts used
+  them. Those scripts (`data-raw/01` to `06`) are replaced by the data pipeline
+  (`data-raw/pipeline/`), which now also builds a new release's DEM tiles and reports settings
+  that differ from `available()`.
+
+- Land cells where ClimateNA writes no values now hold ClimateNA's own values for the nearest land
+  cell it covers within 50 km, computed at the empty cell's elevation (in the 3 arcmin release, a
+  median of 3.5 km away; 90% within 10 km). ClimateNA's future data miss some coastal cells (e.g.
+  every land cell of tile 63, on Baffin Island's east coast), and a few cells had no values at all.
+  Of 608 such cells, 48 have no covered land cell within 50 km and stay empty. New `filledCells()`
+  lists these cells, with where ClimateNA was run for each.
+- The 3 arcmin release no longer has a tile 53: at 3 arcmin it has no land cell, and its archives
+  had been built from the 1 arcmin DEM tile.
+
+- New `climateDataRelease()` identifies the climate data release behind the installed package
+  (e.g. `"cna-v7.70-3arcmin"`). Code that caches `prepClimateLayers()` results can add it to the
+  cache key, so a new data release isn't served from an old cache.
+- Historical data now run to 2025 (ClimateNA v7.70).
+- Future climate normals (2011-2040, 2041-2070, 2071-2100) can be requested, e.g. `future_MAT_normal`
+  with `future_period`. `prepClimateLayers()` used to stop with "future normals not yet implemented".
+- `prepClimateLayers()` downloads and extracts archives to a subfolder of `srcdir` named for the
+  data release (e.g. `<srcdir>/cna-v7.70-3arcmin/historical/39/`). A new release's archives keep
+  the earlier file names: in a `srcdir` that already held them, the download was skipped and the
+  old data were used. Folders from earlier releases are not read and can be deleted.
+- Reading the bundled tile index (`latestHistoricalYear()`, the tile lookup in `ClimateNA_useTiles()`) no longer
+  writes `-wal`/`-shm` files into the installed package folder. Read-only `ClimateNA_sql()` connections open the
+  file with SQLite's `immutable=1`, and the bundled index is shipped in rollback-journal mode instead of WAL.
+
 - `latestHistoricalYear()` and the tile lookup in `ClimateNA_useTiles()` open the bundled tile index read-only
   and set the SQLite busy timeout before any other statement. Before, many processes opening it together
   (e.g. parallel hindcast jobs parsing fireSense modules on NFS) could fail with "database is locked".
   `ClimateNA_sql()` gets a `readonly` argument; writing connections set WAL only when they create the file.
-
+  The bundled index is no longer in WAL mode, so these lookups also work from a library folder the user
+  cannot write to, and leave no `-wal`/`-shm` files in it.
 - Solar radiation variables now use the ClimateNA v7.60+ names: `rsds` (annual; was `MAR`), `rsds_wt`,
   `rsds_sp`, `rsds_sm`, `rsds_at` (seasonal; were `Rad_*`) and `rsds01`-`rsds12` (monthly; were `Rad01`-`Rad12`).
-  ClimateNA v7.60 (April 2025) replaced its RAD variables with rsds, based on CHELSA. Only the historical
-  2023 and 2024 data were made with v7.60, so radiation can't be requested for other years or for future
-  scenarios until those archives are regenerated. The old radiation layers held values only for 1948-2010.
-
+  ClimateNA v7.60 (April 2025) replaced its RAD variables with rsds, based on CHELSA. All archives were
+  rebuilt with ClimateNA v7.70 (data release `cna-v7.70-3arcmin`), so radiation now has values for every
+  historical year and future scenario. The old radiation layers held values only for 1948-2010.
 - The `prepClimateLayers()` cache key now includes the bodies of the functions that build the layers
-  (`maskInvalidPPT()`, `climateMosaicsParallel()`, the `calc*()` functions ...). Before, layers cached
-  before the PPT guard or before the `reproducible` 3.2.1.9060 `postProcessTo()` smoothing fix kept
-  coming back from the cache. Every existing entry is rebuilt once. Mosaics themselves were always rebuilt
+  (`climateMosaicsParallel()`, the `calc*()` functions ...). Before, layers cached before a change to
+  them, or before the `reproducible` 3.2.1.9060 `postProcessTo()` smoothing fix, kept coming back from
+  the cache. Every existing entry is rebuilt once. Mosaics themselves were always rebuilt
   (`overwrite = TRUE`); only the final cached `postProcessTo()` step was stale.
-
-- `climateMosaicsParallel()` sets every variable to NA, for that year, in cells where all 12 monthly `PPT` values are
-  exactly 0. ClimateNA tiles 6 and 7 have such cells south of the Canada/US border (45.8-49 N), where the DEM is
-  not valid and temperatures are nonsense (Tmax up to 42.7 C); they gave absurd `cumMDC` and `CMD`.
+- Cells outside Canada that have no DEM elevation are NA (#40). The DEM tiles cover Canada and a 3 arcmin
+  margin, but ClimateNA still wrote values beyond it, computed at the wrong elevation: next to the border,
+  US cells were a median 4.5 C warmer than the Canadian cells beside them (tile 6, 1991-2020 normals), and
+  tiles 6 and 7 had cells with no precipitation at all and Tmax up to 42.7 C, which gave absurd `cumMDC`
+  and `CMD`. In data release `cna-v7.70-3arcmin` these cells are NA in every archive, normals included.
+  Canadian coast and lakeshore cells with no DEM value keep their values. This replaces a check on reading
+  (cells whose 12 monthly `PPT` were all 0), which found only the zero-precipitation cells, and only when
+  the monthly files were downloaded. Seasonal variables requested alone now come from the smaller S
+  archives.
 
 - When a seasonal variable is needed, monthly and yearly variables now come from the same MSY ("all")
   archive, which contains all their files. Before, they were also downloaded from their own M and Y archives

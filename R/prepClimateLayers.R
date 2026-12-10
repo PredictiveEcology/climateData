@@ -1,11 +1,11 @@
 .allowedClimDotsNames <- c("historical_period", "historical_years", "future_period", "future_years")
 
 ## Internal functions that build the layers `prepClimateLayers()` caches. Their bodies are part of the
-## cache key, so a change to any of them (e.g. `maskInvalidPPT()`) rebuilds the cached layers.
+## cache key, so a change to any of them (e.g. `climateMosaicsParallel()`) rebuilds the cached
+## layers.
 .climateBuilders <- c(
   "climateMosaicsParallel",
   "climateMosaicsNormalsParallel",
-  "maskInvalidPPT",
   "climateStacksByYear",
   "climateStacksByPeriod",
   "calcStackLayersType",
@@ -87,6 +87,15 @@ extractTimes <- function(climateVarsList, type) {
 
 #' Prepare rasters for derived and 'as-is' climate variables
 #'
+#' Archives are downloaded and extracted to a subfolder of `srcdir` named for the data release
+#' (`climateDataRelease()$release_id`, e.g. `cna-v7.70-1arcmin`), and the rasters are written to
+#' the subfolder of `dstdir` of the same name. A new release's archives keep the earlier names,
+#' and the 1 and 3 arcmin releases' files have the same names, so they would otherwise not
+#' replace files already there. Folders from earlier releases are not used again and can be
+#' deleted. `options(climateData.resolution)` chooses the release (see [ClimateNA_tiles_sqlite()]);
+#' set it in the R process that calls `prepClimateLayers()`, as a new process (e.g. a targets
+#' worker) starts with the default, 1 arcmin.
+#'
 #' @template climVarsList
 #'
 #' @template ClimateNA_srcdstdir
@@ -118,7 +127,6 @@ extractTimes <- function(climateVarsList, type) {
 #'
 #' @examples
 #' if (require("archive", quietly = TRUE) &&
-#'     require("googledrive", quietly = TRUE) &&
 #'     require("SpaDES.tools", quietly = TRUE) &&
 #'     !isTRUE(as.logical(Sys.getenv("CI", "false")))) {
 #'   dPath <- file.path(tempdir(), "test_prepClimateLayers")
@@ -168,7 +176,7 @@ extractTimes <- function(climateVarsList, type) {
 #'
 #'   climateRasters <- prepClimateLayers(
 #'     climateVarsList = climateVariables,
-#'     srcdir = climatePath,    ## raw inputs, downloaded from Google Drive
+#'     srcdir = climatePath,    ## raw inputs, downloaded from the bucket
 #'     dstdir = climatePathOut, ## intermediate + final outputs
 #'     gcm = GCM,
 #'     ssp = SSP,
@@ -199,8 +207,11 @@ prepClimateLayers <- function(
       (is.null(tile) && !is.null(studyArea) && !is.null(rasterToMatch)) ## pass sA/RTM but not tile
   )
 
-  climatePath <- srcdir
-  climatePathOut <- dstdir
+  ## one folder per data release, for downloads and outputs: a new release's zips keep the old
+  ## names, and the two resolutions' files have the same names
+  releaseId <- climateDataRelease()$release_id
+  climatePath <- file.path(srcdir, releaseId)
+  climatePathOut <- file.path(dstdir, releaseId)
 
   ## need full study area perimeter w/o subpolygons
   if (!is.null(studyArea)) {
@@ -295,7 +306,6 @@ prepClimateLayers <- function(
       ) |>
         sort()
     } else if (type_msyn == "future_N") {
-      stop("future normals not yet implemented") ## TODO: get data, implement and verify
       type <- "future_normals"
       climatePath_type <- file.path(climatePath, "future", "normals")
       urls <- getClimateURLs(type = type, tile = tile, msy = "Y", gcm = gcm, ssp = ssp)
@@ -305,13 +315,13 @@ prepClimateLayers <- function(
         climatePath = climatePath_type,
         needVars = needVars
       )
+      ## every tile x period, with the folder name ClimateNA writes (e.g. CanESM5_ssp245_2011-2040Y)
       allDirs <- file.path(
         climatePath_type,
-        rep(tile, length(future_period)),
-        paste0(gcm, "_ssp", ssp),
-        paste0("Normal_", future_period, "Y")
+        rep(tile, each = length(future_period)),
+        rep(.periodFolder("future_normals", future_period, "Y", gcm, ssp), times = length(tile))
       ) |>
-        sort() ## TODO: verify paths
+        sort()
     } else {
       stop("unknown climate variable type: ", type_msyn)
     }
@@ -412,14 +422,18 @@ prepClimateLayers <- function(
   tifs_msy <- append(tifs_hist_msy, tifs_futu_msy)
   tifs_nrm <- append(tifs_hist_nrm, tifs_futu_nrm)
   tifs <- append(tifs_msy, tifs_nrm)
-  if (!all(file.exists(unlist(tifs)))) {
+  tifFiles <- unlist(tifs)
+  lost <- tifFiles[!file.exists(tifFiles)]
+  if (length(lost) > 0) {
     stop(
-      "The following mosaic rasters could not be found:\n",
-      paste(basename(tifs[!file.exists(tifs)]), collapse = ", "),
-      ".\n",
-      "Please check that all source data files are present in ",
-      dstdir,
-      "."
+      "These mosaic rasters were not written to ",
+      climatePathOut,
+      ": ",
+      paste(basename(lost), collapse = ", "),
+      ". Check that their archives were downloaded and extracted in ",
+      climatePath,
+      ".",
+      call. = FALSE
     )
   }
 
@@ -506,6 +520,7 @@ prepClimateLayers <- function(
   digest4cache <- c(
     "climatePathOut",
     "currentModuleName",
+    "releaseId",
     .allowedClimDotsNames,
     "rasterToMatch",
     "studyArea",
@@ -545,13 +560,18 @@ prepClimateLayers <- function(
   return(climData)
 }
 
-## Which archives to download, from the needed "<type>_<M|S|Y|N>" types. Seasonal variables exist
-## only in the MSY ("all") archives, and an MSY archive holds every file of the M and Y archives
-## (checked: 180 monthly and 25 yearly files per year, historical and future). So once MSY is needed,
-## M and Y come from it too; downloading them separately is redundant, and some M archives on the
-## server are incomplete (e.g. tile 46's future 2080s lacks 2085), which stopped runs.
+## Which archives to download, from the needed "<type>_<M|S|Y|N>" types. An MSY ("all") archive
+## holds every file of the M, S and Y archives (checked: 180 monthly, 60 seasonal and 25 yearly
+## files per year). Seasonal variables alone come from the S archives that v3.0.0 data releases
+## publish; with monthly or yearly ones, from MSY. Once MSY is needed, M and Y come from it too --
+## downloading them separately is redundant, and some older M archives on the server are
+## incomplete (e.g. tile 46's future 2080s lacks 2085), which stopped runs.
 .consolidateClimateTypes <- function(types) {
-  types <- sub("_S$", "_MSY", types)
+  for (tp in c("historical", "future")) {
+    if (paste0(tp, "_S") %in% types && any(paste0(tp, c("_M", "_Y")) %in% types)) {
+      types[types == paste0(tp, "_S")] <- paste0(tp, "_MSY")
+    }
+  }
   for (tp in c("historical", "future")) {
     if (paste0(tp, "_MSY") %in% types) {
       types <- sub(paste0("^", tp, "_(M|Y)$"), paste0(tp, "_MSY"), types)

@@ -1,5 +1,5 @@
-## Checks of the published ClimateNA zips against what the tile index says they hold.
-## Used by the maintainer scripts data-raw/04-audit_archives.R and 05-repair_archives.R.
+## Checks of ClimateNA zips against what the tile index says they hold. Used by the pipeline
+## (data-raw/pipeline/) when it runs ClimateNA and cuts the zips.
 ##
 ## A zip is complete when every expected folder is present and every expected variable
 ## file in it is present and non-empty. Small files and extra files are reported but
@@ -9,14 +9,14 @@
 
 ## Member paths ("<folder>/<VAR>.asc") that the zip holding these index rows should contain.
 .archiveExpected <- function(rows, type) {
-  stopifnot(type %in% c("historical", "historical_normals", "future"))
+  stopifnot(type %in% c("historical", "historical_normals", "future", "future_normals"))
 
   keys <- intersect(c("zipfile", "tileid", "msy", "gcm", "ssp"), names(rows))
   multi <- keys[vapply(rows[keys], \(x) length(unique(x)) > 1, logical(1))]
   if (length(multi) > 0) {
     stop(
       "Index rows for one archive",
-      if (!is.null(rows$gid)) paste0(" (Drive ID ", paste(unique(rows$gid), collapse = ", "), ")"),
+      if (!is.null(rows$key)) paste0(" (key ", paste(unique(rows$key), collapse = ", "), ")"),
       " disagree on ",
       paste(multi, collapse = ", "),
       ": ",
@@ -26,16 +26,10 @@
   }
 
   msy <- rows$msy[1]
-  folders <- switch(
-    type,
-    historical = paste0("Year_", rows$year, msy),
-    historical_normals = paste0("Normal_", rows$period, msy),
-    future = paste0(rows$gcm[1], "_ssp", rows$ssp[1], "@", rows$year, msy)
-  ) |>
-    unique() |>
-    sort()
+  period <- if (type %in% c("historical", "future")) rows$year else rows$period
+  folders <- .periodFolder(type, period, msy, rows$gcm[1], rows$ssp[1]) |> unique() |> sort()
 
-  vars <- if (type == "historical_normals") {
+  vars <- if (type %in% c("historical_normals", "future_normals")) {
     .allowedClimateVars_nrm
   } else {
     switch(
@@ -138,36 +132,4 @@
 
 .archiveComplete <- function(problems) {
   !any(problems$problem %in% .archiveFailing)
-}
-
-## Expected index rows (tile x msy [x gcm x ssp] x year or period) that the index lacks.
-.archiveIndexGaps <- function(index, type) {
-  av <- available(type)
-  when <- if (is.null(av$years)) "period" else "year"
-  grid <- list(tileid = unique(index$tileid), msy = unique(index$msy))
-  if (type == "future") {
-    grid <- c(grid, list(gcm = av$gcms, ssp = av$ssps))
-  }
-  grid[[when]] <- if (when == "year") av$years else av$periods
-  full <- expand.grid(grid, stringsAsFactors = FALSE)
-
-  keyCols <- names(grid)
-  have <- do.call(paste, c(unname(as.list(index[keyCols])), sep = "\r"))
-  want <- do.call(paste, c(unname(as.list(full[keyCols])), sep = "\r"))
-  full <- full[!want %in% have, , drop = FALSE]
-  rownames(full) <- NULL
-  full
-}
-
-## Drive-side problems: IDs that are absent or trashed, and files whose name differs
-## from the index's zip file name.
-.driveProblems <- function(zips, meta) {
-  m <- meta[match(zips$gid, meta$id), , drop = FALSE]
-  problem <- ifelse(
-    is.na(m$id) | m$trashed %in% TRUE,
-    "drive_missing",
-    ifelse(m$name != basename(zips$zipfile), "name_mismatch", NA_character_)
-  )
-  keep <- !is.na(problem)
-  data.frame(gid = zips$gid[keep], problem = problem[keep])
 }

@@ -1,7 +1,7 @@
 Package: climateData
 Title: Utilities For Working With North American Climate Data
-Version: 2.2.3.9011
-Date: 2026-04-15
+Version: 3.0.0.9000
+Date: 2026-12-07
 Authors@R: c(
     person("Alex M", "Chubaty", email = "achubaty@for-cast.ca",
            role = c("aut", "cre"), comment = c(ORCID = "0000-0001-7146-8135")),
@@ -13,7 +13,8 @@ Authors@R: c(
 Description: Utilities for working with North American climate data from
     'ClimateNA' <https://climatena.ca/>.
 License: GPL-3
-URL: https://github.com/PredictiveEcology/climateData
+URL: https://predictiveecology.github.io/climateData/,
+    https://github.com/PredictiveEcology/climateData
 BugReports: https://github.com/PredictiveEcology/climateData/issues
 Depends:
     R (>= 4.4)
@@ -25,9 +26,8 @@ Imports:
     fs,
     future.apply,
     glue,
-    googledrive,
     hms,
-    httr2,
+    httr2 (>= 1.0.4),
     methods,
     parallel,
     parallelly,
@@ -50,10 +50,13 @@ Suggests:
     rprojroot,
     SpaDES.tools (>= 2.0.4),
     sys,
+    targets,
     testthat (>= 3.0.0),
-    withr
+    withr,
+    yaml
 VignetteBuilder:
-    knitr
+    knitr,
+    rmarkdown
 Remotes:
     PredictiveEcology/reproducible@development,
     PredictiveEcology/SpaDES.tools@development
