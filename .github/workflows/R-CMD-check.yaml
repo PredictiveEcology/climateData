@@ -10,13 +10,13 @@ name: R-CMD-check
 
 on:
   push:
-    branches: [main, master, development]
+    branches: [main, master, development, test/actions-122]
   pull_request:
     branches: [main, master, development]
 
 jobs:
   R-CMD-check:
-    uses: PredictiveEcology/actions/.github/workflows/R-CMD-check.yaml@main
+    uses: PredictiveEcology/actions/.github/workflows/R-CMD-check.yaml@nosuggests-hard-deps
     with:
       ## oldrel-2 is the oldest R tested, so it sets the R floor in DESCRIPTION;
       ## raise the floor when oldrel-2 rolls forward each April.
