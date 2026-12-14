@@ -209,6 +209,40 @@ test_that("a rejected copy is removed from the shared folder only if it is the s
   expect_true(file.exists(file.path(shared, f)))
 })
 
+## preProcess() holds a lock on a file while it fills the shared folder; so does the removal
+test_that("a rejected copy is removed from the shared folder under preProcess()'s lock", {
+  skip_if_not_installed("withr")
+  skip_if_not_installed("callr")
+  skip_if_not_installed("filelock")
+  shared <- withr::local_tempdir()
+  withr::local_options(reproducible.destinationPathShared = shared)
+  d <- withr::local_tempdir()
+  f <- "39_MSY_2011.zip"
+  writeLines("bad", file.path(shared, f))
+  writeLines("bad", file.path(d, f))
+  bad <- unname(tools::md5sum(file.path(d, f)))
+  flag <- withr::local_tempfile()
+  holder <- callr::r_bg(
+    function(shared, f, flag) {
+      ns <- asNamespace("reproducible")
+      ns$.withStashLock(list(dir = ns$.stashLockDir(shared), name = f), {
+        file.create(flag)
+        Sys.sleep(3)
+      })
+    },
+    list(shared = shared, f = f, flag = flag)
+  )
+  withr::defer(holder$kill())
+  for (i in 1:100) {
+    if (file.exists(flag) || !holder$is_alive()) break
+    Sys.sleep(0.1)
+  }
+  skip_if_not(file.exists(flag), "the lock holder did not start")
+  elapsed <- system.time(.forgetArchive(f, d, bad))[["elapsed"]]
+  expect_gt(elapsed, 1.5) ## it waited for the holder
+  expect_false(file.exists(file.path(shared, f)))
+})
+
 test_that("one zip downloads from the bucket and matches the shipped index, at each resolution", {
   skip_on_cran()
   skip_if_not_installed("withr")

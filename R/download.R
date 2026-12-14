@@ -10,7 +10,9 @@
 ## The MD5 is computed only for a file this call put in `dir` (preProcess() doesn't say whether it
 ## downloaded or linked, so: the file is new or its size or time changed) or that no `.hash`
 ## sidecar vouches for. A file unchanged and vouched for was checked when it arrived, so a later
-## run reads none of the tiles it already has.
+## run reads none of the tiles it already has. The cost: a tile damaged on disk without its size
+## or time changing is not noticed on later runs (the code before this hashed every tile every
+## time).
 .fetchArchive <- function(url, dir, md5) {
   file <- basename(url)
   findSidecars <- utils::getFromNamespace(".findRemoteHashSidecars", "reproducible")
@@ -51,22 +53,32 @@
 ## Remove `file`, which has MD5 `bad`, from `dir`, with its `.hash` sidecar and its CHECKSUMS.txt
 ## row, so that preProcess() has nothing left to trust. The copy in
 ## `reproducible.destinationPathShared` goes only if it has the same MD5: another job may have put
-## a good copy there since, and that one other study areas are using.
+## a good copy there since, and other study areas are using that one. That part runs under the lock
+## preProcess() holds while it fills the shared folder for this file, so it never hashes or deletes
+## a copy that is being renamed in, and never removes a file a job is about to link.
 .forgetArchive <- function(file, dir, bad) {
-  shared <- getOption("reproducible.destinationPathShared")
-  sharedDirs <- c(shared, file.path(shared, tools::file_path_sans_ext(file)))
-  sharedDirs <- sharedDirs[file.exists(file.path(sharedDirs, file))]
-  sameAsBad <- vapply(
-    file.path(sharedDirs, file),
-    function(f) identical(unname(tools::md5sum(f)), bad),
-    logical(1)
-  )
   findSidecars <- utils::getFromNamespace(".findRemoteHashSidecars", "reproducible")
-  for (d in c(dir, sharedDirs[sameAsBad])) {
+  forget <- function(d) {
     unlink(c(file.path(d, file), findSidecars(file, d)))
     checksums <- file.path(d, "CHECKSUMS.txt")
     if (file.exists(checksums)) {
       reproducible::purgeChecksums(checksums, file)
     }
   }
+  forget(dir)
+  shared <- getOption("reproducible.destinationPathShared")
+  if (is.null(shared)) {
+    return(invisible())
+  }
+  withStashLock <- utils::getFromNamespace(".withStashLock", "reproducible")
+  stashLockDir <- utils::getFromNamespace(".stashLockDir", "reproducible")
+  withStashLock(list(dir = stashLockDir(shared), name = file), {
+    for (d in c(shared, file.path(shared, tools::file_path_sans_ext(file)))) {
+      if (file.exists(file.path(d, file)) &&
+          identical(unname(tools::md5sum(file.path(d, file))), bad)) {
+        forget(d)
+      }
+    }
+  })
+  invisible()
 }

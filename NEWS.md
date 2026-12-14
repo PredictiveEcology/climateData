@@ -9,7 +9,9 @@
   tiles already in it is not downloaded again, as before, but the first run over a folder filled by
   earlier versions makes one HEAD request per tile (and hashes it locally): it needs the network
   once. Each archive is still checked against the tile index's `md5`; a download that doesn't match
-  is repeated once, then stops. Needs reproducible >= 3.3.0.9002;
+  is repeated once, then stops. A tile that is unchanged and already
+  checked is not hashed again on later runs, so one damaged on disk without a change of size or
+  time is not noticed (earlier versions hashed every tile every time). Needs reproducible >= 3.3.0.9002;
   `httr2` and `curl` stay in Imports for reproducible's downloads.
 - `prepClimateLayers()` now writes multi-layer climate stacks band-interleaved in 256 x 256 tiles
   (`INTERLEAVE=BAND`, `TILED=YES`) through `postProcessTo(writeTo = , gdal = )`, instead of
