@@ -8,5 +8,8 @@
 #' @rdname imports
 .whichExtractFn <- utils::getFromNamespace(".whichExtractFn", "reproducible")
 
-## climateData downloads the climate archives and makeClimateDEM()'s DEM with httr2 itself
-## (.downloadArchive()).
+## httr2 and curl are not called here: reproducible only suggests them, and without them its
+## downloads fall back to download.file(), with no retries and no MD5 ETag check.
+#' @importFrom curl new_handle
+#' @importFrom httr2 request
+NULL

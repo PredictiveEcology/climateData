@@ -1,6 +1,6 @@
 Package: climateData
 Title: Utilities For Working With North American Climate Data
-Version: 3.0.0.9000
+Version: 3.0.0.9001
 Date: 2026-12-07
 Authors@R: c(
     person("Alex M", "Chubaty", email = "achubaty@for-cast.ca",
@@ -19,6 +19,7 @@ BugReports: https://github.com/PredictiveEcology/climateData/issues
 Depends:
     R (>= 4.4)
 Imports:
+    curl,
     data.table,
     DBI,
     dbplyr (>= 2.2.1),
@@ -32,7 +33,7 @@ Imports:
     parallel,
     parallelly,
     purrr,
-    reproducible (>= 3.2.1.9057),
+    reproducible (>= 3.3.0.9002),
     RSQLite,
     sf,
     stats,
@@ -42,8 +43,10 @@ Imports:
     utils
 Suggests:
     archive,
+    callr,
     digest,
     geodata,
+    httpuv,
     knitr,
     progressr,
     rmarkdown,

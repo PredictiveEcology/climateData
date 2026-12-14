@@ -72,7 +72,7 @@ makeClimateDEM <- function(
   url = paste0(.indexBaseUrl(), "/climateData/dem/gtopo30Canada.zip"),
   md5 = "8adc54c83fcca0301a9a2f716237d077"
 ) {
-  zip <- .fetchArchive(url, md5, destinationPath)
+  zip <- .fetchArchive(url, destinationPath, md5)
   utils::unzip(zip, "gtopo30Canada.tif", exdir = destinationPath)
   terra::rast(file.path(destinationPath, "gtopo30Canada.tif"))
 }
