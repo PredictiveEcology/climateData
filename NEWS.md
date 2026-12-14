@@ -1,5 +1,13 @@
 # climateData (development version)
 
+- `getClimateTiles()` (so `prepClimateLayers()`) and `makeClimateDEM()` download their archives
+  through `reproducible::preProcess()` again, instead of climateData's own httr2 code. Downloads
+  are retried on HTTP 408, 500, 502 and 504 as well as 429 and 503, checked against the server's
+  MD5 ETag (the same MD5 as the tile index's `md5` column), resumed when cut off, and recorded in
+  `prepInputsLog()`. With `options(reproducible.destinationPathShared = <folder>)`, a tile is
+  downloaded once per machine and hardlinked into each study area's folder. A folder with the
+  tiles already in it is not downloaded again, as before. Needs reproducible >= 3.3.0.9002;
+  `httr2` is no longer imported.
 - `prepClimateLayers()` now writes multi-layer climate stacks band-interleaved in 256 x 256 tiles
   (`INTERLEAVE=BAND`, `TILED=YES`) through `postProcessTo(writeTo = , gdal = )`, instead of
   pixel-interleaved 1-row strips, so reading one year's layer no longer decompresses every layer in

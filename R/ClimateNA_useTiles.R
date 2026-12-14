@@ -223,8 +223,8 @@ getClimateTiles <- function(tile, climateURLs, climatePath, needVars = NULL) {
     ## TODO: the zip files are being put inside the tile directory, but should be one level up
     climateTileChar <- paste0("tile_", climateTile)
     archives <- climateURLs[[as.character(climateTile)]]
-    out <- Map(url = archives$url, md5 = archives$md5, function(url, md5) {
-      zip <- .fetchArchive(url, md5, workingPath)
+    out <- Map(url = archives$url, function(url) {
+      zip <- .fetchArchive(url, workingPath)
       newFiles <- extractJustAFew(workingPath, zip, climateVarsGrep)
       message("extracted to ", workingPath, ":\n", paste(newFiles, collapse = ", "))
     }) |>

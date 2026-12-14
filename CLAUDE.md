@@ -59,8 +59,8 @@ climate variables, it:
 2. Consolidates M/S/Y requests into the combined `MSY` archive when all three are needed for the
    same type (avoids downloading three overlapping zips).
 3. Calls `getClimateURLs()` → `getClimateTiles()` to download archives from the bucket with
-   httr2 (`.fetchArchive()` in `R/download.R`), each checked against its MD5 in the index's
-   `archives` table. URLs (`release.base_url` + `key`) are looked up in the bundled SQLite
+   `reproducible::preProcess()` (`.fetchArchive()` in `R/download.R`), each checked against the
+   server's MD5 ETag, which equals the MD5 in the index's `archives` table. URLs (`release.base_url` + `key`) are looked up in the bundled SQLite
    (`ClimateNA_tiles_sqlite()`); the schema differs per `type` and is defined in `ClimateNA_sql()`.
 4. Calls `buildClimateMosaics()` / `buildClimateMosaicsNormals()` to build GDAL VRTs per tile and
    warp them to per-year/period GeoTIFFs — this is the CPU-heavy step and runs in parallel (see
@@ -131,9 +131,10 @@ discovery. `available()` exposes the allowed years, periods, GCMs, and SSPs.
 ## Dependencies worth knowing
 
 - `reproducible` (≥ 2.0.8) — `postProcessTo()`, `Cache()`, `checkPath()`. Reprojection,
-  masking and caching are delegated here; the archive downloads are not.
+  masking and caching, and the archive downloads (`preProcess()`, needs ≥ 3.3.0.9002), are
+  delegated here.
 - `SpaDES.tools` comes from the `development` branch (see `Remotes:` in DESCRIPTION); the
   r-universe build picks this up automatically, but plain `install.packages()` will not.
-- `httr2` downloads the archives and `makeClimateDEM()`'s GTOPO30 DEM
-  (`climateData/dem/gtopo30Canada.zip` in the bucket) through `.downloadArchive()`. Nothing in
+- The archives and `makeClimateDEM()`'s GTOPO30 DEM (`climateData/dem/gtopo30Canada.zip` in the
+  bucket) are downloaded by `reproducible::preProcess()` through `.fetchArchive()`. Nothing in
   the package uses Google Drive.

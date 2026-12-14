@@ -1,6 +1,6 @@
 Package: climateData
 Title: Utilities For Working With North American Climate Data
-Version: 3.0.0.9000
+Version: 3.0.0.9001
 Date: 2026-12-07
 Authors@R: c(
     person("Alex M", "Chubaty", email = "achubaty@for-cast.ca",
@@ -27,12 +27,11 @@ Imports:
     future.apply,
     glue,
     hms,
-    httr2 (>= 1.0.4),
     methods,
     parallel,
     parallelly,
     purrr,
-    reproducible (>= 3.2.1.9057),
+    reproducible (>= 3.3.0.9002),
     RSQLite,
     sf,
     stats,
@@ -42,8 +41,10 @@ Imports:
     utils
 Suggests:
     archive,
+    callr,
     digest,
     geodata,
+    httpuv,
     knitr,
     progressr,
     rmarkdown,

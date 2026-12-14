@@ -7,6 +7,3 @@
 
 #' @rdname imports
 .whichExtractFn <- utils::getFromNamespace(".whichExtractFn", "reproducible")
-
-## climateData downloads the climate archives and makeClimateDEM()'s DEM with httr2 itself
-## (.downloadArchive()).

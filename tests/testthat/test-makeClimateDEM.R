@@ -1,22 +1,16 @@
 ## makeClimateDEM() starts from a GTOPO30 mosaic of Canada (gtopo30Canada.zip, one GeoTIFF) in the
-## bucket, checked against its MD5 (.gtopo30Canada())
-test_that("the GTOPO30 mosaic is unzipped from the checked download", {
+## bucket (.gtopo30Canada())
+test_that("the GTOPO30 mosaic is unzipped from the download", {
   skip_if_not_installed("withr")
   src <- withr::local_tempdir()
   r <- terra::rast(nrows = 2, ncols = 2, vals = 1:4)
   terra::writeRaster(r, file.path(src, "gtopo30Canada.tif"))
   fixture <- file.path(withr::local_tempdir(), "gtopo30Canada.zip")
   withr::with_dir(src, utils::zip(fixture, "gtopo30Canada.tif", flags = "-q"))
-  testthat::local_mocked_bindings(.downloadArchive = function(url, destfile) {
-    file.copy(fixture, destfile, overwrite = TRUE)
-    invisible(destfile)
-  })
+  withr::local_options(reproducible.useCache = FALSE, reproducible.destinationPathShared = NULL)
+  server <- local_archive_server(dirname(fixture))
   d <- withr::local_tempdir()
-  dem <- .gtopo30Canada(
-    d,
-    url = "https://h/c:b/climateData/dem/gtopo30Canada.zip",
-    md5 = unname(tools::md5sum(fixture))
-  )
+  dem <- .gtopo30Canada(d, url = paste0(server$url, "/gtopo30Canada.zip"))
   expect_s4_class(dem, "SpatRaster")
   expect_identical(as.vector(terra::values(dem)), 1:4)
 })
