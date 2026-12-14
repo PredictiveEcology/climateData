@@ -165,6 +165,50 @@ test_that("a stale copy with the wrong MD5 is replaced by a fresh download", {
   expect_identical(unname(tools::md5sum(p)), good)
 })
 
+## a later run reads none of the tiles it already has: the file is unchanged and its .hash vouches
+test_that("a second call over a vouched file does not hash it", {
+  withr::local_options(reproducible.useCache = FALSE, reproducible.destinationPathShared = NULL)
+  zipDir <- local_tile_zip("39_MSY_2011.zip", list("2011/MAT.asc" = "1"))
+  server <- local_archive_server(zipDir)
+  url <- paste0(server$url, "/39_MSY_2011.zip")
+  good <- unname(tools::md5sum(file.path(zipDir, "39_MSY_2011.zip")))
+  d <- withr::local_tempdir()
+  hashed <- 0L
+  realMd5sum <- tools::md5sum
+  testthat::local_mocked_bindings(
+    md5sum = function(...) {
+      hashed <<- hashed + 1L
+      realMd5sum(...)
+    },
+    .package = "tools"
+  )
+  .fetchArchive(url, d, good)
+  expect_gte(hashed, 1L) ## a fresh download is checked against the index
+  hashed <- 0L
+  p <- .fetchArchive(url, d, good)
+  expect_true(file.exists(p))
+  expect_identical(hashed, 0L)
+})
+
+test_that("a rejected copy is removed from the shared folder only if it is the same file", {
+  shared <- withr::local_tempdir()
+  withr::local_options(reproducible.destinationPathShared = shared)
+  d <- withr::local_tempdir()
+  f <- "39_MSY_2011.zip"
+  writeLines("bad", file.path(shared, f))
+  writeLines("bad", file.path(d, f))
+  bad <- unname(tools::md5sum(file.path(d, f)))
+  .forgetArchive(f, d, bad)
+  expect_false(file.exists(file.path(d, f)))
+  expect_false(file.exists(file.path(shared, f)))
+  ## another job has since put a good copy in the shared folder
+  writeLines("good", file.path(shared, f))
+  writeLines("bad", file.path(d, f))
+  .forgetArchive(f, d, bad)
+  expect_false(file.exists(file.path(d, f)))
+  expect_true(file.exists(file.path(shared, f)))
+})
+
 test_that("one zip downloads from the bucket and matches the shipped index, at each resolution", {
   skip_on_cran()
   skip_if_not_installed("withr")

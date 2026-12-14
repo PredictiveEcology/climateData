@@ -25,6 +25,7 @@ local_archive_server <- function(dir, env = parent.frame()) {
             headers = list(
               "Content-Type" = "application/zip",
               "Content-Encoding" = "identity", ## httpuv gzips otherwise, hiding the bytes
+              "Content-Length" = as.character(file.size(f)), ## a HEAD answer has no body to count
               ETag = paste0('"', unname(tools::md5sum(f)), '"')
             ),
             body = if (identical(req$REQUEST_METHOD, "HEAD")) {
