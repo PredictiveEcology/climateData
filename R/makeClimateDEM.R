@@ -65,12 +65,14 @@ makeClimateDEM <- function(
 }
 
 ## USGS GTOPO30 (30 arc-second elevation) mosaicked over Canada: one GeoTIFF in a zip, kept in the
-## bucket beside the climate archives. Downloaded to `destinationPath` and unzipped there.
+## bucket beside the climate archives. Downloaded to `destinationPath` (checked against `md5`) and
+## unzipped there.
 .gtopo30Canada <- function(
   destinationPath,
-  url = paste0(.indexBaseUrl(), "/climateData/dem/gtopo30Canada.zip")
+  url = paste0(.indexBaseUrl(), "/climateData/dem/gtopo30Canada.zip"),
+  md5 = "8adc54c83fcca0301a9a2f716237d077"
 ) {
-  zip <- .fetchArchive(url, destinationPath)
+  zip <- .fetchArchive(url, destinationPath, md5)
   utils::unzip(zip, "gtopo30Canada.tif", exdir = destinationPath)
   terra::rast(file.path(destinationPath, "gtopo30Canada.tif"))
 }

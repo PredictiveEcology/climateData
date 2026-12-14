@@ -6,8 +6,11 @@
   MD5 ETag (the same MD5 as the tile index's `md5` column), resumed when cut off, and recorded in
   `prepInputsLog()`. With `options(reproducible.destinationPathShared = <folder>)`, a tile is
   downloaded once per machine and hardlinked into each study area's folder. A folder with the
-  tiles already in it is not downloaded again, as before. Needs reproducible >= 3.3.0.9002;
-  `httr2` is no longer imported.
+  tiles already in it is not downloaded again, as before, but the first run over a folder filled by
+  earlier versions makes one HEAD request per tile (and hashes it locally): it needs the network
+  once. Each archive is still checked against the tile index's `md5`; a download that doesn't match
+  is repeated once, then stops. Needs reproducible >= 3.3.0.9002;
+  `httr2` and `curl` stay in Imports for reproducible's downloads.
 - `prepClimateLayers()` now writes multi-layer climate stacks band-interleaved in 256 x 256 tiles
   (`INTERLEAVE=BAND`, `TILED=YES`) through `postProcessTo(writeTo = , gdal = )`, instead of
   pixel-interleaved 1-row strips, so reading one year's layer no longer decompresses every layer in

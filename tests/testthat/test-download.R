@@ -65,8 +65,9 @@ test_that(".fetchArchive downloads the zip into destinationPath, once", {
   zipDir <- local_tile_zip("39_MSY_2011.zip", list("2011/MAT.asc" = "1"))
   server <- local_archive_server(zipDir)
   url <- paste0(server$url, "/39_MSY_2011.zip")
+  md5 <- unname(tools::md5sum(file.path(zipDir, "39_MSY_2011.zip")))
   d <- file.path(withr::local_tempdir(), "not", "yet") ## made when missing
-  p <- .fetchArchive(url, d)
+  p <- .fetchArchive(url, d, md5)
   expect_identical(normalizePath(p), normalizePath(file.path(d, "39_MSY_2011.zip")))
   expect_identical(
     unname(tools::md5sum(p)),
@@ -75,7 +76,7 @@ test_that(".fetchArchive downloads the zip into destinationPath, once", {
   expect_false(file.exists(file.path(d, "2011", "MAT.asc"))) ## not extracted
   n <- serverGets(server, "39_MSY_2011.zip")
   expect_gte(n, 1L)
-  .fetchArchive(url, d) ## the second call finds the file and its checksum
+  .fetchArchive(url, d, md5) ## the second call finds the file and its checksum
   expect_identical(serverGets(server, "39_MSY_2011.zip"), n)
 })
 
@@ -83,16 +84,17 @@ test_that("a shared destinationPath gives two destinationPaths one download", {
   zipDir <- local_tile_zip("39_MSY_2011.zip", list("2011/MAT.asc" = "1"))
   server <- local_archive_server(zipDir)
   url <- paste0(server$url, "/39_MSY_2011.zip")
+  md5 <- unname(tools::md5sum(file.path(zipDir, "39_MSY_2011.zip")))
   withr::local_options(
     reproducible.useCache = FALSE,
     reproducible.destinationPathShared = withr::local_tempdir()
   )
   d1 <- withr::local_tempdir()
   d2 <- withr::local_tempdir()
-  p1 <- .fetchArchive(url, d1)
+  p1 <- .fetchArchive(url, d1, md5)
   n <- serverGets(server, "39_MSY_2011.zip")
   expect_gte(n, 1L)
-  p2 <- .fetchArchive(url, d2)
+  p2 <- .fetchArchive(url, d2, md5)
   expect_true(file.exists(p2))
   expect_identical(unname(tools::md5sum(p2)), unname(tools::md5sum(p1)))
   expect_identical(serverGets(server, "39_MSY_2011.zip"), n) ## no second download
@@ -129,6 +131,40 @@ test_that("getClimateTiles downloads through preProcess, once for two climatePat
   expect_identical(serverGets(server, "39_MSY_2011.zip"), n)
 })
 
+## the server's ETag is the file's MD5, but the tile index says otherwise: the index decides
+test_that("a download that doesn't match the tile index stops, leaving no copy", {
+  withr::local_options(reproducible.useCache = FALSE, reproducible.destinationPathShared = NULL)
+  zipDir <- local_tile_zip("39_MSY_2011.zip", list("2011/MAT.asc" = "1"))
+  server <- local_archive_server(zipDir)
+  url <- paste0(server$url, "/39_MSY_2011.zip")
+  good <- unname(tools::md5sum(file.path(zipDir, "39_MSY_2011.zip")))
+  d <- withr::local_tempdir()
+  expect_error(.fetchArchive(url, d, strrep("a", 32)), paste0("doesn't match.*", strrep("a", 32)))
+  expect_error(.fetchArchive(url, d, strrep("a", 32)), good)
+  expect_false(file.exists(file.path(d, "39_MSY_2011.zip")))
+  ## getClimateTiles() stops too, extracting nothing
+  urls <- list("39" = data.frame(url = url, md5 = strrep("a", 32)))
+  expect_error(getClimateTiles(39, urls, d, needVars = "historical_MAT"), "doesn't match")
+  expect_false(file.exists(file.path(d, "39", "2011")))
+})
+
+test_that("a stale copy with the wrong MD5 is replaced by a fresh download", {
+  withr::local_options(
+    reproducible.useCache = FALSE,
+    reproducible.destinationPathShared = withr::local_tempdir()
+  )
+  zipDir <- local_tile_zip("39_MSY_2011.zip", list("2011/MAT.asc" = "1"))
+  server <- local_archive_server(zipDir)
+  url <- paste0(server$url, "/39_MSY_2011.zip")
+  good <- unname(tools::md5sum(file.path(zipDir, "39_MSY_2011.zip")))
+  d <- withr::local_tempdir()
+  .fetchArchive(url, d, good)
+  ## a copy that has since changed (and is vouched for by reproducible's records)
+  writeLines("damaged", file.path(d, "39_MSY_2011.zip"))
+  p <- .fetchArchive(url, d, good)
+  expect_identical(unname(tools::md5sum(p)), good)
+})
+
 test_that("one zip downloads from the bucket and matches the shipped index, at each resolution", {
   skip_on_cran()
   skip_if_not_installed("withr")
@@ -142,7 +178,7 @@ test_that("one zip downloads from the bucket and matches the shipped index, at e
       "SELECT key, md5 FROM archives WHERE type = 'historical_normals' ORDER BY size LIMIT 1"
     )
     DBI::dbDisconnect(db)
-    p <- .fetchArchive(paste0(.indexBaseUrl(f), "/", row$key), withr::local_tempdir())
+    p <- .fetchArchive(paste0(.indexBaseUrl(f), "/", row$key), withr::local_tempdir(), row$md5)
     expect_identical(unname(tools::md5sum(p)), row$md5)
   }
 })

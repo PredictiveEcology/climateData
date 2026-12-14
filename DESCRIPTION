@@ -19,6 +19,7 @@ BugReports: https://github.com/PredictiveEcology/climateData/issues
 Depends:
     R (>= 4.4)
 Imports:
+    curl,
     data.table,
     DBI,
     dbplyr (>= 2.2.1),
@@ -27,6 +28,7 @@ Imports:
     future.apply,
     glue,
     hms,
+    httr2 (>= 1.0.4),
     methods,
     parallel,
     parallelly,

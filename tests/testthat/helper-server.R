@@ -24,9 +24,14 @@ local_archive_server <- function(dir, env = parent.frame()) {
             status = 200L,
             headers = list(
               "Content-Type" = "application/zip",
+              "Content-Encoding" = "identity", ## httpuv gzips otherwise, hiding the bytes
               ETag = paste0('"', unname(tools::md5sum(f)), '"')
             ),
-            body = if (identical(req$REQUEST_METHOD, "HEAD")) "" else readBin(f, "raw", file.size(f))
+            body = if (identical(req$REQUEST_METHOD, "HEAD")) {
+              ""
+            } else {
+              readBin(f, "raw", file.size(f))
+            }
           )
         })
       )

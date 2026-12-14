@@ -40,3 +40,7 @@ docs/
 
 ## per-machine pipeline settings
 data-raw/pipeline/_local.R
+
+## testthat failure artifacts
+tests/testthat/_problems/
+tests/testthat/testthat-problems.rds

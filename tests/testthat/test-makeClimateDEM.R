@@ -10,7 +10,11 @@ test_that("the GTOPO30 mosaic is unzipped from the download", {
   withr::local_options(reproducible.useCache = FALSE, reproducible.destinationPathShared = NULL)
   server <- local_archive_server(dirname(fixture))
   d <- withr::local_tempdir()
-  dem <- .gtopo30Canada(d, url = paste0(server$url, "/gtopo30Canada.zip"))
+  dem <- .gtopo30Canada(
+    d,
+    url = paste0(server$url, "/gtopo30Canada.zip"),
+    md5 = unname(tools::md5sum(fixture))
+  )
   expect_s4_class(dem, "SpatRaster")
   expect_identical(as.vector(terra::values(dem)), 1:4)
 })
